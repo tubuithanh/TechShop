@@ -1,4 +1,5 @@
 // App.jsx - xem chú thích từng dòng bên dưới
+import { lazy, Suspense } from 'react'; // tách gói theo trang: trang nào mở mới tải code trang đó (giảm thời gian tải trang chủ)
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'; // định tuyến: URL -> trang
 import { AuthProvider, useAuth } from './store/AuthContext'; // trạng thái đăng nhập
 import { CartProvider } from './store/CartContext'; // giỏ hàng
@@ -14,72 +15,77 @@ import MobileBottomNav from './components/MobileBottomNav';
 import MaintenancePage from './pages/MaintenancePage'; // trang "đang bảo trì"
 
 import HomePage from './pages/HomePage';
-import ProductListPage from './pages/ProductListPage';
-import ProductDetailPage from './pages/ProductDetailPage';
-import CartPage from './pages/CartPage';
-import CheckoutPage from './pages/CheckoutPage';
-import PaymentReturnPage from './pages/PaymentReturnPage';
-import WarrantyLookupPage from './pages/WarrantyLookupPage';
-import { ReturnPolicyPage, WarrantyPolicyPage, ShippingPolicyPage, PaymentPolicyPage, BuyingGuidePage } from './pages/PolicyPages';
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
-import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import ZaloFinishPage from './pages/ZaloFinishPage';
-import OrderDetailPage from './pages/OrderDetailPage';
-import ShipmentTrackingPage from './pages/ShipmentTrackingPage';
-import ComparePage from './pages/ComparePage';
-import TermsPage from './pages/TermsPage';
-import PrivacyPage from './pages/PrivacyPage';
-import StoreLocatorPage from './pages/StoreLocatorPage';
-import PromotionsPage from './pages/PromotionsPage';
-import ArticleListPage from './pages/PostListPage';
-import ArticleDetailPage from './pages/PostDetailPage';
+const ProductListPage = lazy(() => import('./pages/ProductListPage'));
+const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'));
+const CartPage = lazy(() => import('./pages/CartPage'));
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage'));
+const PaymentReturnPage = lazy(() => import('./pages/PaymentReturnPage'));
+const WarrantyLookupPage = lazy(() => import('./pages/WarrantyLookupPage'));
+const ReturnPolicyPage = lazy(() => import('./pages/PolicyPages').then((m) => ({ default: m.ReturnPolicyPage })));
+const WarrantyPolicyPage = lazy(() => import('./pages/PolicyPages').then((m) => ({ default: m.WarrantyPolicyPage })));
+const ShippingPolicyPage = lazy(() => import('./pages/PolicyPages').then((m) => ({ default: m.ShippingPolicyPage })));
+const PaymentPolicyPage = lazy(() => import('./pages/PolicyPages').then((m) => ({ default: m.PaymentPolicyPage })));
+const BuyingGuidePage = lazy(() => import('./pages/PolicyPages').then((m) => ({ default: m.BuyingGuidePage })));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const ZaloFinishPage = lazy(() => import('./pages/ZaloFinishPage'));
+const OrderDetailPage = lazy(() => import('./pages/OrderDetailPage'));
+const ShipmentTrackingPage = lazy(() => import('./pages/ShipmentTrackingPage'));
+const ComparePage = lazy(() => import('./pages/ComparePage'));
+const TermsPage = lazy(() => import('./pages/TermsPage'));
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
+const StoreLocatorPage = lazy(() => import('./pages/StoreLocatorPage'));
+const PromotionsPage = lazy(() => import('./pages/PromotionsPage'));
+const ArticleListPage = lazy(() => import('./pages/PostListPage'));
+const ArticleDetailPage = lazy(() => import('./pages/PostDetailPage'));
 
-import AccountLayout from './pages/account/AccountLayout';
-import ProfilePage from './pages/account/ProfilePage';
-import AddressBookPage from './pages/account/AddressBookPage';
-import WishlistPage from './pages/account/WishlistPage';
-import LoyaltyPage from './pages/account/LoyaltyPage';
-import MyOrdersPage from './pages/MyOrdersPage';
-import MyWarrantiesPage from './pages/MyWarrantiesPage';
-import MyVouchersPage from './pages/account/MyVouchersPage';
-import NotificationsPage from './pages/account/NotificationsPage';
+const AccountLayout = lazy(() => import('./pages/account/AccountLayout'));
+const ProfilePage = lazy(() => import('./pages/account/ProfilePage'));
+const AddressBookPage = lazy(() => import('./pages/account/AddressBookPage'));
+const WishlistPage = lazy(() => import('./pages/account/WishlistPage'));
+const LoyaltyPage = lazy(() => import('./pages/account/LoyaltyPage'));
+const MyOrdersPage = lazy(() => import('./pages/MyOrdersPage'));
+const MyWarrantiesPage = lazy(() => import('./pages/MyWarrantiesPage'));
+const MyVouchersPage = lazy(() => import('./pages/account/MyVouchersPage'));
+const NotificationsPage = lazy(() => import('./pages/account/NotificationsPage'));
 
-import AdminLayout from './pages/admin/AdminLayout'; // khung trang quản trị (menu trái + thanh trên)
-import AdminDashboardPage from './pages/admin/AdminDashboardPage';
-import AdminAnalyticsPage from './pages/admin/AdminAnalyticsPage';
-import AdminPromotionsPage from './pages/admin/AdminPromotionsPage';
-import AdminWarrantyCardsPage from './pages/admin/AdminWarrantyCardsPage';
-import AdminStaffDetailPage from './pages/admin/AdminStaffDetailPage';
-import AdminStoresPage from './pages/admin/AdminStoresPage';
-import AdminStaffPerformancePage from './pages/admin/AdminStaffPerformancePage';
-import AdminStaffReportsPage from './pages/admin/AdminStaffReportsPage';
-import AdminExpressPage from './pages/admin/AdminExpressPage';
-import AdminStoreHealthPage from './pages/admin/AdminStoreHealthPage';
-import AdminEInvoicesPage from './pages/admin/AdminEInvoicesPage';
-import AdminWorkspacePage from './pages/admin/AdminWorkspacePage';
-import EInvoiceLookupPage from './pages/EInvoiceLookupPage';
-import { MyReportPage, StaffReportDetailPage } from './pages/admin/StaffReportPages';
-import AdminProductsPage from './pages/admin/AdminProductsPage';
-import AdminOrdersPage from './pages/admin/AdminOrdersPage';
-import AdminWarrantiesPage from './pages/admin/AdminWarrantiesPage';
-import AdminCustomersPage from './pages/admin/AdminCustomersPage';
-import AdminVouchersPage from './pages/admin/AdminVouchersPage';
-import AdminReviewsPage from './pages/admin/AdminReviewsPage';
-import AdminInventoryPage from './pages/admin/AdminInventoryPage';
-import AdminArticlesPage from './pages/admin/AdminArticlesPage';
-import AdminChatPage from './pages/admin/AdminChatPage';
-import AdminAuditLogPage from './pages/admin/AdminAuditLogPage';
-import AdminLocationsPage from './pages/admin/AdminLocationsPage';
-import AdminSlidesPage from './pages/admin/AdminSlidesPage';
+const AdminLayout = lazy(() => import('./pages/admin/AdminLayout')); // khung trang quản trị (menu trái + thanh trên)
+const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage'));
+const AdminAnalyticsPage = lazy(() => import('./pages/admin/AdminAnalyticsPage'));
+const AdminPromotionsPage = lazy(() => import('./pages/admin/AdminPromotionsPage'));
+const AdminWarrantyCardsPage = lazy(() => import('./pages/admin/AdminWarrantyCardsPage'));
+const AdminStaffDetailPage = lazy(() => import('./pages/admin/AdminStaffDetailPage'));
+const AdminStoresPage = lazy(() => import('./pages/admin/AdminStoresPage'));
+const AdminStaffPerformancePage = lazy(() => import('./pages/admin/AdminStaffPerformancePage'));
+const AdminStaffReportsPage = lazy(() => import('./pages/admin/AdminStaffReportsPage'));
+const AdminExpressPage = lazy(() => import('./pages/admin/AdminExpressPage'));
+const AdminStoreHealthPage = lazy(() => import('./pages/admin/AdminStoreHealthPage'));
+const AdminEInvoicesPage = lazy(() => import('./pages/admin/AdminEInvoicesPage'));
+const AdminWorkspacePage = lazy(() => import('./pages/admin/AdminWorkspacePage'));
+const EInvoiceLookupPage = lazy(() => import('./pages/EInvoiceLookupPage'));
+const MyReportPage = lazy(() => import('./pages/admin/StaffReportPages').then((m) => ({ default: m.MyReportPage })));
+const StaffReportDetailPage = lazy(() => import('./pages/admin/StaffReportPages').then((m) => ({ default: m.StaffReportDetailPage })));
+const AdminProductsPage = lazy(() => import('./pages/admin/AdminProductsPage'));
+const AdminOrdersPage = lazy(() => import('./pages/admin/AdminOrdersPage'));
+const AdminWarrantiesPage = lazy(() => import('./pages/admin/AdminWarrantiesPage'));
+const AdminCustomersPage = lazy(() => import('./pages/admin/AdminCustomersPage'));
+const AdminVouchersPage = lazy(() => import('./pages/admin/AdminVouchersPage'));
+const AdminReviewsPage = lazy(() => import('./pages/admin/AdminReviewsPage'));
+const AdminInventoryPage = lazy(() => import('./pages/admin/AdminInventoryPage'));
+const AdminArticlesPage = lazy(() => import('./pages/admin/AdminArticlesPage'));
+const AdminChatPage = lazy(() => import('./pages/admin/AdminChatPage'));
+const AdminAuditLogPage = lazy(() => import('./pages/admin/AdminAuditLogPage'));
+const AdminLocationsPage = lazy(() => import('./pages/admin/AdminLocationsPage'));
+const AdminSlidesPage = lazy(() => import('./pages/admin/AdminSlidesPage'));
 import SeasonalEffect from './components/SeasonalEffect';
 import TitleManager from './components/TitleManager'; // đổi tiêu đề tab trình duyệt theo trang
-import AdminSettingsPage from './pages/admin/AdminSettingsPage';
-import AdminStaffPage from './pages/admin/AdminStaffPage';
-import AdminPermissionGroupsPage from './pages/admin/AdminPermissionGroupsPage';
-import AdminDeliveriesPage from './pages/admin/AdminDeliveriesPage';
-import AdminMyDeliveriesPage from './pages/admin/AdminMyDeliveriesPage';
-import AdminPosPage from './pages/admin/AdminPosPage';
+const AdminSettingsPage = lazy(() => import('./pages/admin/AdminSettingsPage'));
+const AdminStaffPage = lazy(() => import('./pages/admin/AdminStaffPage'));
+const AdminPermissionGroupsPage = lazy(() => import('./pages/admin/AdminPermissionGroupsPage'));
+const AdminDeliveriesPage = lazy(() => import('./pages/admin/AdminDeliveriesPage'));
+const AdminMyDeliveriesPage = lazy(() => import('./pages/admin/AdminMyDeliveriesPage'));
+const AdminPosPage = lazy(() => import('./pages/admin/AdminPosPage'));
 
 // Chặn truy cập toàn site khi bật chế độ bảo trì (Admin > Cấu hình hệ thống), trừ trang /login
 // (để admin/staff vẫn đăng nhập được và tự tắt bảo trì) và các tài khoản admin/staff đã đăng nhập.
@@ -120,6 +126,7 @@ export default function App() {
           <SettingsProvider>
             <MaintenanceGate>
               <TitleManager />
+              <Suspense fallback={<div className="text-center py-5 text-muted">Đang tải…</div>}>
               <Routes>
                 <Route path="/van-chuyen/:code" element={<ShipmentTrackingPage />} />
                 {/* ===== Trang khách hàng (public) ===== */}
@@ -261,6 +268,7 @@ export default function App() {
                 {/* Mọi đường dẫn không khớp trang nào -> trang 404 (trước đây ra trang trắng) */}
                 <Route path="*" element={<StorefrontLayout><NotFoundPage /></StorefrontLayout>} />
               </Routes>
+              </Suspense>
             </MaintenanceGate>
           </SettingsProvider>
         </CartProvider>
