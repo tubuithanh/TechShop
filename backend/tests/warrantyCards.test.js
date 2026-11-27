@@ -9,6 +9,7 @@ const Store = require('../models/Store');
 const StoreInventory = require('../models/StoreInventory');
 const Order = require('../models/Order');
 const WarrantyCard = require('../models/WarrantyCard');
+const Warranty = require('../models/Warranty');
 const WarrantyPlan = require('../models/WarrantyPlan');
 const { registerUser } = require('./helpers');
 
@@ -201,5 +202,26 @@ describe('Sổ bảo hành điện tử', () => {
 
     const list = (await auth(request(app).get('/api/warranties/admin/all').query({ coverage: 'out_of_warranty' }), c.admin)).body.data;
     expect(list.map((w) => w.ticketCode)).toEqual([paid.body.data.ticketCode]);
+  });
+
+  test('WC-6: Vòng đời phiếu bảo hành theo đúng quy trình (WARRANTY_TRANSITIONS); nhảy cóc / quay ngược bị chặn', async () => {
+    const c = await setup();
+    const product = await c.mk({});
+    const order = await c.buy(product);
+    const card = await WarrantyCard.findOne({ orderId: order._id });
+    const ticket = (await auth(request(app).post('/api/warranties'), c.admin).send({ cardId: card._id, issueDescription: 'Màn hình sọc' })).body.data;
+    expect(ticket.status).toBe('received');
+    const move = (status) => auth(request(app).put(`/api/warranties/${ticket._id}/status`), c.admin).send({ status, note: `-> ${status}` });
+
+    expect((await move('done')).statusCode).toBe(400); // tiếp nhận -> xong: phải kiểm tra trước
+    expect((await move('returned')).statusCode).toBe(400);
+    for (const s of ['checking', 'repairing', 'waiting_parts', 'repairing', 'done']) expect((await move(s)).statusCode).toBe(200);
+    expect((await move('repairing')).statusCode).toBe(400); // đã xong không quay lại sửa
+    expect((await move('returned')).statusCode).toBe(200);
+    expect((await move('received')).statusCode).toBe(400); // trả máy là trạng thái cuối
+
+    const saved = await Warranty.findById(ticket._id);
+    expect(saved.status).toBe('returned');
+    expect(saved.statusHistory.map((h) => h.status)).toEqual(['received', 'checking', 'repairing', 'waiting_parts', 'repairing', 'done', 'returned']);
   });
 });
