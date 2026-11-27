@@ -5,3 +5,7 @@ desktop.ini
 backend/.env
 hostinginformation/
 *.pem
+
+# Thư viện cài bằng npm (cài lại bằng npm ci) và báo cáo độ phủ kiểm thử - không đưa lên git
+node_modules/
+coverage/
