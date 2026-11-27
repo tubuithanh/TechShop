@@ -1,1 +1,0 @@
-import{aH as t,a1 as n}from"./index-B_3EVcic.js";const c=void 0;function i(){const e=t(c,{auth:o=>o({token:n()}),withCredentials:!0});return e.on("disconnect",o=>{o==="io server disconnect"&&setTimeout(()=>e.connect(),1e3)}),e}export{i as c};
