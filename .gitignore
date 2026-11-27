@@ -11,3 +11,6 @@ node_modules/
 coverage/
 # Bản build giao diện - Render tự build lại khi deploy (Build Command: vite build)
 frontend/dist/
+
+# Tài liệu báo cáo (Word, sơ đồ draw.io) - nộp riêng, không đưa lên git
+docs/

@@ -29,7 +29,10 @@ async function serial(key, work) {
 const catalog = asyncHandler(async (req, res) => {
   const storeId = getScopedStoreId(req) || req.query.storeId;
   if (!validId(storeId)) return res.status(400).json({ message: 'Chọn chi nhánh bán hàng' });
-  const rows = await Inventory.find({ storeId, stock: { $gt: 0 } }).populate({ path: 'productId', match: { isActive: true, ...searchFilter(req.query.q) }, select: 'title variants featuredImage vatRate categoryId soldCount', populate: { path: 'categoryId', select: 'name' } }).limit(500);
+  // SỬA LỖI: trước đây lấy 500 dòng tồn kho ĐẦU TIÊN rồi mới lọc theo từ khóa -> chi nhánh có > 500 phiên bản
+  // còn hàng thì phần còn lại không bao giờ hiện / tìm không ra. Nay tìm sản phẩm khớp trước, rồi lấy tồn kho của chúng.
+  const productIds = await mongoose.model('Product').distinct('_id', { isActive: true, ...searchFilter(req.query.q) });
+  const rows = await Inventory.find({ storeId, stock: { $gt: 0 }, productId: { $in: productIds } }).populate({ path: 'productId', select: 'title variants featuredImage vatRate categoryId soldCount', populate: { path: 'categoryId', select: 'name' } });
   const data = rows.flatMap(row => {
     const product = row.productId;
     const variant = product?.variants.id(row.variantId);
