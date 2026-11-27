@@ -1,0 +1,1 @@
+import{r as i,a7 as n,j as x,a9 as c}from"./index-B_3EVcic.js";const m=i.forwardRef(({bsPrefix:t,size:a,vertical:o=!1,className:e,role:p="group",as:u="div",...f},l)=>{const s=n(t,"btn-group");let r=s;return o&&(r=`${s}-vertical`),x.jsx(u,{...f,ref:l,role:p,className:c(e,r,a&&`${s}-${a}`)})});m.displayName="ButtonGroup";export{m as B};
