@@ -1,36 +1,40 @@
 const Brand = require('../models/Brand');
 const Product = require('../models/Product');
 const asyncHandler = require('../utils/asyncHandler');
+const { normalizeName, nameError, findSimilarName } = require('../utils/nameRules'); // KAN-49
 
 const getBrands = asyncHandler(async (req, res) => {
   const brands = await Brand.find().sort({ name: 1 });
   res.json({ data: brands });
 });
 
-// Brand không có ràng buộc unique trên "name" ở tầng schema (không giống Category có slug unique) -
-// kiểm tra trùng tên (không phân biệt hoa/thường) ở tầng controller để tránh 2 nhãn hàng trùng tên.
-async function findDuplicateBrandName(name, excludeId) {
-  if (!name) return null;
-  const filter = { name: { $regex: `^${name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } };
-  if (excludeId) filter._id = { $ne: excludeId };
-  return Brand.findOne(filter);
+// SỬA LỖI (KAN-49 / TS_094): trước đây chỉ so trùng không phân biệt hoa thường, không kiểm tra rỗng / độ dài nên
+// tạo được nhãn hàng " ", tên 300 ký tự, "ASUS!" / "A.S.U.S" / "Asus-" khi đã có "ASUS".
+// Nay: tên 2-100 ký tự, so trùng sau khi bỏ dấu, dấu câu, khoảng trắng (dùng chung với danh mục - utils/nameRules.js)
+async function brandNameProblem(name, excludeId) {
+  const err = nameError(name, 'nhãn hàng');
+  if (err) return { status: 400, message: err };
+  const similar = await findSimilarName(Brand, name, excludeId);
+  if (similar) return { status: 409, message: `Tên nhãn hàng đã tồn tại (trùng với "${similar.name}")` };
+  return null;
 }
 
 const createBrand = asyncHandler(async (req, res) => {
-  if (await findDuplicateBrandName(req.body.name)) {
-    return res.status(409).json({ message: 'Tên nhãn hàng đã tồn tại' });
-  }
-  const brand = await Brand.create(req.body);
+  const problem = await brandNameProblem(req.body.name);
+  if (problem) return res.status(problem.status).json({ message: problem.message });
+  const brand = await Brand.create({ ...req.body, name: normalizeName(req.body.name) });
   res.status(201).json({ data: brand });
 });
 
 const updateBrand = asyncHandler(async (req, res) => {
   const brand = await Brand.findById(req.params.id);
   if (!brand) return res.status(404).json({ message: 'Không tìm thấy nhãn hàng' });
-  if (req.body.name && (await findDuplicateBrandName(req.body.name, brand._id))) {
-    return res.status(409).json({ message: 'Tên nhãn hàng đã tồn tại' });
+  if (req.body.name !== undefined) {
+    const problem = await brandNameProblem(req.body.name, brand._id);
+    if (problem) return res.status(problem.status).json({ message: problem.message });
   }
   Object.assign(brand, req.body);
+  if (req.body.name !== undefined) brand.name = normalizeName(req.body.name);
   await brand.save();
   res.json({ data: brand });
 });
