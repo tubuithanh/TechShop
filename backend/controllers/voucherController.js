@@ -13,6 +13,9 @@ const { customerTier, voucherScope, parseScopeLists, activePromotions, applyProm
 const { getLoyaltyConfig } = require('../utils/loyalty'); // danh sách hạng thành viên
 const Setting = require('../models/Setting'); // phí ship (ước tính cho mã giảm phí vận chuyển)
 const { extraRulesError, shippingDiscount, parseWeekdays, SHIPPING_ZERO_ERROR } = require('../utils/voucherRules'); // KAN-40/41/42
+// Giới hạn mức giảm (KAN-48 / TS_093): mã giảm số tiền / phí ship và "giảm tối đa" của mã % không quá 50 triệu đồng
+const MAX_VOUCHER_AMOUNT = 50000000;
+const MIN_MAX_DISCOUNT = 1000;
 
 // @route GET /api/vouchers/active - danh sách voucher công khai đang áp dụng (mục 1.1.9)
 const getActiveVouchers = asyncHandler(async (req, res) => {
@@ -198,10 +201,15 @@ async function parseVoucher(body, current = null) {
   const value = num(merged.discountValue);
   if (!Number.isInteger(value) || value <= 0) return { error: 'Mức giảm phải là số nguyên lớn hơn 0' };
   if (data.discountType === 'percent' && value > 100) return { error: 'Giảm theo % tối đa 100%' };
+  // SỬA LỖI (KAN-48 / TS_093): trước đây không có cận trên - tạo được mã giảm cố định 1.000.000.000.000đ
+  if (data.discountType !== 'percent' && value > MAX_VOUCHER_AMOUNT) return { error: `Mức giảm tối đa ${MAX_VOUCHER_AMOUNT.toLocaleString('vi-VN')}đ` };
   data.discountValue = value;
   const maxDiscount = num(merged.maxDiscountAmount);
   if (data.discountType === 'percent' && maxDiscount !== undefined) {
-    if (!Number.isInteger(maxDiscount) || maxDiscount < 0) return { error: 'Mức giảm tối đa phải là số nguyên ≥ 0' };
+    // Trần giảm 0đ làm mã không giảm được gì -> không nhận; để trống = không giới hạn (KAN-48)
+    if (!Number.isInteger(maxDiscount) || maxDiscount < MIN_MAX_DISCOUNT || maxDiscount > MAX_VOUCHER_AMOUNT) {
+      return { error: `Giảm tối đa phải từ ${MIN_MAX_DISCOUNT.toLocaleString('vi-VN')}đ đến ${MAX_VOUCHER_AMOUNT.toLocaleString('vi-VN')}đ (để trống nếu không giới hạn)` };
+    }
     data.maxDiscountAmount = maxDiscount;
   } else {
     data.maxDiscountAmount = undefined; // chỉ dùng cho giảm theo %
