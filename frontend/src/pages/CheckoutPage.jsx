@@ -10,6 +10,7 @@ import { paymentService } from '../services/paymentService';
 import api from '../services/api';
 import LocationFields from '../components/LocationFields';
 import VatBreakdown from '../components/VatBreakdown';
+import { pickDefaultStore, getCartStore } from '../utils/storePick'; // chọn sẵn chi nhánh (KAN-34)
 import { orderVat } from '../utils/vat';
 import CheckoutSteps from '../components/CheckoutSteps';
 import VoucherSuggestions from '../components/VoucherSuggestions';
@@ -31,6 +32,7 @@ export default function CheckoutPage() {
 
   const [stores, setStores] = useState([]); // chi nhánh + đủ hàng hay không
   const [selectedStoreId, setSelectedStoreId] = useState('');
+  const [storeTouched, setStoreTouched] = useState(false); // khách đã tự đổi chi nhánh ở trang này chưa (KAN-34)
 
   const savedAddresses = user?.addresses || []; // sổ địa chỉ của khách
   const defaultAddress = savedAddresses.find((a) => a.isDefault) || savedAddresses[0]; // địa chỉ mặc định (không có thì địa chỉ đầu)
@@ -95,10 +97,15 @@ export default function CheckoutPage() {
       .getStores()
       .then((data) => {
         setStores(data);
-        setSelectedStoreId((cur) => (data.some((s) => s._id === cur && s.enough) ? cur : data[0]?._id || '')); // giữ chi nhánh đang chọn nếu vẫn đủ hàng, không thì chọn chi nhánh đầu (đủ hàng)
       })
       .catch(() => setStores([]));
   }, [cartKey]);
+  // SỬA LỖI (KAN-34 / TS_079): trước đây luôn chọn data[0] (chi nhánh đủ hàng đầu tiên theo tên -> Cầu Giấy - Hà Nội).
+  // Nay ưu tiên: chi nhánh khách tự chọn ở trang này > chi nhánh đã chọn khi thêm vào giỏ > cùng tỉnh với địa chỉ nhận > đủ hàng đầu tiên.
+  useEffect(() => {
+    if (!stores.length) return;
+    setSelectedStoreId((cur) => pickDefaultStore(stores, { current: storeTouched ? cur : '', cartStoreId: getCartStore(), city: address.city }));
+  }, [stores, address.city, storeTouched]);
   const selectedStore = stores.find((s) => s._id === selectedStoreId);
 
   // Tính phí ship GIỐNG HỆT logic backend (orderController.js/createOrder) - trước đây trang này
@@ -279,7 +286,7 @@ export default function CheckoutPage() {
           <h2 className="fw-medium mb-3 fs-6">Chọn cửa hàng xử lý đơn hàng</h2>
           <Form.Select
             value={selectedStoreId}
-            onChange={(e) => setSelectedStoreId(e.target.value)}
+            onChange={(e) => { setStoreTouched(true); setSelectedStoreId(e.target.value); }}
             className="mb-4"
           >
             {stores.map((s) => (
