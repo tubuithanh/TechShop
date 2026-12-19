@@ -31,6 +31,15 @@ const getHomeStats = asyncHandler(async (req, res) => {
   res.json({ data: { productCount: activeIds.length, ratingAverage: row ? Math.round(row.avg * 10) / 10 : 0, ratingCount: row?.count || 0 } });
 });
 
+// @route GET /api/products/admin/config-price-check - cảnh báo giá ngược cấu hình cho trang quản trị (SỬA LỖI KAN-45 / TS_090)
+// Cùng dòng máy mà bản cấu hình cao (RAM / SSD / kích thước lớn hơn) lại rẻ hơn bản cấu hình thấp -> liệt kê để admin sửa.
+const getConfigPriceCheck = asyncHandler(async (req, res) => {
+  const { findConfigPriceInversions } = require('../utils/configPricing');
+  const products = await Product.find({ isActive: true }).select('title categoryId brandId price salePrice effectivePrice').lean();
+  const pairs = findConfigPriceInversions(products);
+  res.json({ data: { count: pairs.length, pairs: pairs.slice(0, 200) } });
+});
+
 const getFilterRanges = asyncHandler(async (req, res) => {
   const { categoryId, brandId, keyword } = req.query;
   const match = { isActive: true, ...(searchFilter(keyword) || {}) };
@@ -372,6 +381,7 @@ const deleteProductPermanently = asyncHandler(async (req, res) => {
 
 module.exports = {
   getHomeStats,
+  getConfigPriceCheck,
   checkPermanentDelete,
   deleteProductPermanently,
   getFilterRanges,

@@ -4,6 +4,7 @@ const {
   getProducts,
   getFilterRanges,
   getHomeStats,
+  getConfigPriceCheck,
   getProductBySlug,
   getRelatedProducts,
   compareProducts,
@@ -27,6 +28,7 @@ router.post('/compare', compareProducts);
 // Khoảng giá / thông số thực tế cho thanh kéo lọc (đặt TRƯỚC '/:slug' để không bị hiểu nhầm là slug)
 router.get('/filter-ranges', getFilterRanges);
 router.get('/home-stats', getHomeStats); // số liệu trang chủ (KAN-47) - đặt trước '/:slug'
+router.get('/admin/config-price-check', protect, can('products.manage'), getConfigPriceCheck); // giá ngược cấu hình (KAN-45)
 router.get('/:slug', getProductBySlug);
 router.get('/:id/related', getRelatedProducts);
 
