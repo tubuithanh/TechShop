@@ -436,6 +436,10 @@ const changePassword = asyncHandler(async (req, res) => {
   // Khách hàng áp quy tắc mật khẩu mới (8 ký tự, có chữ và số); tài khoản quản trị giữ quy tắc cũ
   const passwordError = req.accountRole === 'customer' ? validatePassword(newPassword) : getPasswordStrength(newPassword).message;
   if (passwordError) return res.status(400).json({ message: passwordError });
+  // SỬA LỖI (KAN-38 / TS_083): mật khẩu mới trùng mật khẩu hiện tại -> từ chối, không lưu, không đăng xuất thiết bị khác
+  if (newPassword === oldPassword || await account.comparePassword(newPassword)) {
+    return res.status(400).json({ message: 'Mật khẩu mới phải khác mật khẩu hiện tại' });
+  }
 
   account.password = newPassword; // hook pre('save') của model sẽ băm mật khẩu
   // Đăng xuất mọi thiết bị khác (token cũ hết hiệu lực); thiết bị đang thao tác nhận token mới để ở lại
