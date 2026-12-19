@@ -5,6 +5,7 @@ import { useAuth } from '../store/AuthContext';
 import { postService } from '../services/postService';
 import ProductCard from '../components/ProductCard';
 import PostContent from '../components/PostContent';
+import usePageTitle from '../hooks/usePageTitle'; // tiêu đề tab theo trang (KAN-37)
 
 const categoryLabel = { tu_van: 'Tư vấn', danh_gia: 'Đánh giá', thu_thuat: 'Thủ thuật', tin_tuc: 'Tin tức' };
 
@@ -12,6 +13,7 @@ export default function PostDetailPage() {
   const { slug } = useParams();
   const { user } = useAuth();
   const [post, setPost] = useState(null);
+  usePageTitle(post?.title); // tiêu đề tab = tên bài viết (KAN-37)
   const [comment, setComment] = useState('');
 
   useEffect(() => {

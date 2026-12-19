@@ -72,7 +72,9 @@ export function SettingsProvider({ children }) {
   // thật (không ghi đè bằng giá trị mặc định lúc đang tải), và nhớ lại cho lần mở trang sau
   useEffect(() => {
     if (loading) return; // đang tải -> không ghi đè bằng mặc định
-    applyHead(headOf(settings), { remember: true }); // tiêu đề SEO, mô tả, favicon
+    // SỬA LỖI (KAN-37): không ghi đè tiêu đề tab ở đây - effect của Provider chạy SAU trang con nên trước đây luôn đè
+    // tiêu đề riêng của trang thành tên website; tiêu đề do TitleManager / usePageTitle đặt theo từng trang
+    applyHead(headOf(settings), { remember: true, setTitle: false }); // mô tả SEO, favicon (+ nhớ tiêu đề cho lần mở sau)
   }, [settings, loading]);
 
   return (

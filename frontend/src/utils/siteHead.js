@@ -26,9 +26,10 @@ function setMeta(name, content) {
 }
 
 // head: { title, description, favicon }
-export function applyHead(head, { remember = false } = {}) {
+// setTitle = false: không đổi tiêu đề tab (TitleManager đặt tiêu đề theo từng trang - KAN-37), vẫn nhớ vào bộ đệm
+export function applyHead(head, { remember = false, setTitle = true } = {}) {
   if (!head) return;
-  if (head.title) document.title = head.title;
+  if (head.title && setTitle) document.title = head.title;
   if (head.description !== undefined) setMeta('description', head.description || '');
   if (head.favicon) {
     let link = document.querySelector('link[rel="icon"]');
