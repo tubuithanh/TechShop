@@ -232,9 +232,10 @@ const CATEGORY_DEFS = [
     priceRange: [99000, 3500000],
     brands: {
       Anker: ['PowerCore 10000', 'PowerCore 20000', 'Sạc nhanh 65W GaN', 'Cáp USB-C to Lightning'],
-      Baseus: ['Cáp sạc nhanh 100W', 'Sạc dự phòng 20000mAh', 'Đế sạc không dây 3-in-1'],
+      Baseus: ['Cáp sạc nhanh 100W', 'Sạc dự phòng Baseus 20000mAh', 'Đế sạc không dây 3-in-1'],
       Logitech: ['Chuột MX Master 3S', 'Bàn phím MX Keys', 'Chuột M331'],
-      Xiaomi: ['Sạc dự phòng 20000mAh', 'Cân điện tử Mi Smart Scale'],
+      // KAN-36 / TS_081: trước đây Baseus và Xiaomi cùng tên "Sạc dự phòng 20000mAh" -> thêm thương hiệu vào tên
+      Xiaomi: ['Sạc dự phòng Xiaomi 20000mAh', 'Cân điện tử Mi Smart Scale'],
       ASUS: ['Balo laptop ASUS', 'Chuột gaming ROG Gladius III']
     },
     variants: ['Đen', 'Trắng', 'Xám'],
