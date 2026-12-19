@@ -1,5 +1,6 @@
 const { makeSlug } = require('../utils/slug');
 const { buildExtraSpecs } = require('./extraSpecs');
+const { buildAccessorySpecs } = require('./accessorySpecs'); // thông số đúng theo từng phụ kiện (KAN-35)
 
 function pick(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
@@ -237,14 +238,9 @@ const CATEGORY_DEFS = [
       ASUS: ['Balo laptop ASUS', 'Chuột gaming ROG Gladius III']
     },
     variants: ['Đen', 'Trắng', 'Xám'],
-    buildSpecs: (ctx) => ({
-      'Chất liệu': pick(['Nhựa ABS chống cháy', 'Nhôm nguyên khối', 'Vải Polyester chống thấm', 'Silicone cao cấp']),
-      'Màu sắc': ctx.variant,
-      'Công suất/Dung lượng': pick(['65W', '100W', '20000mAh', '10000mAh', '18W']),
-      'Kích thước/Chiều dài': pick(['1m', '2m', 'Nhỏ gọn cầm tay']),
-      'Tương thích': pick(['Universal (đa thiết bị)', 'iPhone/iPad', 'Laptop/Điện thoại Android']),
-      'Bảo hành đổi mới': '30 ngày đầu nếu lỗi NSX'
-    })
+    // SỬA LỖI (KAN-35 / TS_080): trước đây chọn NGẪU NHIÊN công suất / chất liệu / tương thích cho mọi phụ kiện
+    // (cân điện tử "20000mAh", bàn phím "18W"...); nay lấy thông số đúng theo từng sản phẩm - xem accessorySpecs.js
+    buildSpecs: (ctx) => buildAccessorySpecs(ctx)
   }
 ];
 
