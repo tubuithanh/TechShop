@@ -161,7 +161,7 @@ export default function CartPage() {
               {cart.hasUnavailable && (
                 <p className="small text-danger mb-2">Giỏ hàng có sản phẩm ngừng bán hoặc không đủ hàng, hãy điều chỉnh trước khi thanh toán.</p>
               )}
-              <Button variant="primary" className="w-100 fw-semibold py-2" disabled={cart.hasUnavailable} onClick={() => navigate('/checkout')}>
+              <Button variant="primary" className="w-100 fw-semibold py-2" disabled={cart.hasUnavailable} onClick={() => navigate('/checkout')} data-float-avoid>
                 Tiến hành đặt hàng
               </Button>
               <div className="small text-muted mt-3 d-flex flex-column gap-1">

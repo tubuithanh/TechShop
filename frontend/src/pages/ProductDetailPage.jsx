@@ -1,5 +1,5 @@
 import { useActivePromotions, promotionPrice, describeExtra } from '../utils/promotionPrice';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Container, Row, Col, Breadcrumb, Badge, Button, Form, Nav, Table, Spinner, Alert, InputGroup, Modal } from 'react-bootstrap';
 import { GiftFill, Truck, ShieldCheck, ArrowRepeat, ArrowLeftRight, Check2, StarFill, CartPlus, LightningChargeFill } from 'react-bootstrap-icons';
@@ -142,11 +142,23 @@ export default function ProductDetailPage() {
     };
   }, [isCustomer, productId]);
 
+  // SỬA LỖI (KAN-53 / TS_098): trước đây thanh "Mua ngay" dưới đáy hiện ngay khi cuộn quá 480px. Trên điện thoại khối
+  // nút mua chính nằm thấp hơn nhiều, nên thanh hiện sớm, đẩy nút chat lên đúng chỗ nút "Thêm vào giỏ" còn đang hiển thị.
+  // Nay chỉ hiện khi khối nút mua chính đã cuộn khuất lên phía trên màn hình.
+  const buyBoxRef = useRef(null);
   useEffect(() => {
-    const handleScroll = () => setShowStickyBar(window.scrollY > 480);
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+    const handleScroll = () => {
+      const box = buyBoxRef.current;
+      setShowStickyBar(box ? box.getBoundingClientRect().bottom < 0 : window.scrollY > 480);
+    };
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', handleScroll);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleScroll);
+    };
+  }, [product]);
 
   // Thanh "Mua ngay" đang hiện -> báo cho CSS: ẩn thanh so sánh nổi, đẩy nút chat lên trên thanh mua
   useEffect(() => {
@@ -451,12 +463,13 @@ export default function ProductDetailPage() {
             </ul>
           </div>
 
+          <div ref={buyBoxRef}>
           {currentStock === 0 ? (
             <Button disabled variant="secondary" className="w-100 fw-medium py-3 mb-2">
               Hết hàng tại cửa hàng này
             </Button>
           ) : (
-            <div className="d-flex gap-2 mb-2">
+            <div className="d-flex gap-2 mb-2" data-float-avoid>{/* nút chat / thanh so sánh không được che (KAN-53) */}
               <Button onClick={() => handleAddToCart(true)} disabled={buying} variant="primary" className="flex-fill py-2 detail-buy-now">
                 <span className="d-block fw-bold">
                   <LightningChargeFill /> MUA NGAY
@@ -475,6 +488,7 @@ export default function ProductDetailPage() {
               </Button>
             </div>
           )}
+          </div>
           <Button variant="link" size="sm" className="p-0 mb-2 text-decoration-none d-inline-flex align-items-center gap-1" onClick={handleCompare}>
             {inCompare ? <Check2 /> : <ArrowLeftRight />} {inCompare ? 'Đã thêm vào so sánh' : 'Thêm vào so sánh'}
           </Button>
