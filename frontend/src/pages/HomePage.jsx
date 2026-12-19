@@ -16,6 +16,7 @@ import ProductCard from '../components/ProductCard';
 import AnimatedCounter from '../components/AnimatedCounter';
 import HeroSlide from '../components/HeroSlide';
 import { slideService } from '../services/slideService';
+import { SERVICE_PROMISES } from '../utils/storePolicy'; // cam kết dùng chung với trang chính sách (KAN-51)
 
 const CATEGORY_STYLE = {
   'dien-thoai': { icon: Phone, bg: 'primary-subtle', text: 'primary-emphasis' },
@@ -29,11 +30,13 @@ const CATEGORY_STYLE = {
 
 // Slide đầu trang: quản lý ở Admin -> Slide trang chủ (API /slides)
 
+// SỬA LỖI (KAN-51 / TS_096): trước đây ghi cố định "Nội thành trong 2 giờ", "Trong vòng 7 ngày", "Lên đến 24 tháng",
+// trái với trang chính sách (1–2 ngày làm việc, đổi mới 30 ngày, bảo hành 12–36 tháng). Nay lấy chung utils/storePolicy.js
 const TRUST_ITEMS = [
-  { icon: Truck, title: 'Giao hàng nhanh', desc: 'Nội thành trong 2 giờ', bg: 'primary-subtle', text: 'primary-emphasis' },
-  { icon: ArrowRepeat, title: 'Đổi trả dễ dàng', desc: 'Trong vòng 7 ngày', bg: 'success-subtle', text: 'success-emphasis' },
-  { icon: ShieldCheck, title: 'Bảo hành chính hãng', desc: 'Lên đến 24 tháng', bg: 'info-subtle', text: 'info-emphasis' },
-  { icon: Headset, title: 'Hỗ trợ 24/7', desc: 'Tư vấn tận tâm', bg: 'warning-subtle', text: 'warning-emphasis' }
+  { icon: Truck, ...SERVICE_PROMISES.shipping, bg: 'primary-subtle', text: 'primary-emphasis' },
+  { icon: ArrowRepeat, ...SERVICE_PROMISES.returns, bg: 'success-subtle', text: 'success-emphasis' },
+  { icon: ShieldCheck, ...SERVICE_PROMISES.warranty, bg: 'info-subtle', text: 'info-emphasis' },
+  { icon: Headset, title: 'Hỗ trợ 24/7', desc: 'Tư vấn tận tâm', to: '/huong-dan-mua-hang', bg: 'warning-subtle', text: 'warning-emphasis' }
 ];
 
 const TABS = [
@@ -185,6 +188,7 @@ export default function HomePage() {
   const [collections, setCollections] = useState([]);
   const [posts, setPosts] = useState([]);
   const [stores, setStores] = useState([]);
+  const [homeStats, setHomeStats] = useState(null); // số sản phẩm đang bán + điểm đánh giá trung bình thật (KAN-47)
   const [tabProducts, setTabProducts] = useState({ newest: [], best_selling: [], top_rated: [] });
   const [flashSale, setFlashSale] = useState([]);
   const [activeTab, setActiveTab] = useState('newest');
@@ -192,6 +196,10 @@ export default function HomePage() {
   const countdown = useCountdown(6);
   // null = đang tải; [] = không có slide nào đang hiển thị (ẩn khối slide)
   const [slides, setSlides] = useState(null);
+
+  useEffect(() => {
+    productService.getHomeStats().then(setHomeStats).catch(() => setHomeStats(null));
+  }, []);
 
   useEffect(() => {
     slideService
@@ -238,11 +246,12 @@ export default function HomePage() {
 
   const cities = [...new Set(stores.map((s) => s.city))];
 
+  // SỬA LỖI (KAN-47 / TS_092): "1.000+ sản phẩm" và "4.6/5" trước đây gán cố định; nay lấy số thật từ API /products/home-stats
   const STATS = [
-    { icon: Boxes, value: 1000, suffix: '+', label: 'Sản phẩm chính hãng' },
+    { icon: Boxes, value: homeStats?.productCount ?? 0, suffix: '', label: 'Sản phẩm chính hãng' },
     { icon: ShopWindow, value: stores.length, suffix: '', label: 'Cửa hàng toàn quốc' },
     { icon: Award, value: brands.length, suffix: '', label: 'Thương hiệu lớn' },
-    { icon: StarFill, value: 4.6, suffix: '/5', decimals: 1, label: 'Đánh giá trung bình' }
+    { icon: StarFill, value: homeStats?.ratingAverage ?? 0, suffix: '/5', decimals: 1, label: 'Đánh giá trung bình' }
   ];
 
   return (
@@ -306,7 +315,7 @@ export default function HomePage() {
         <Row className="g-3">
           {TRUST_ITEMS.map((item) => (
             <Col key={item.title} xs={6} md={3}>
-              <div className="d-flex align-items-center gap-3 bg-white border-0 rounded-4 p-3 h-100 shadow-sm hover-lift">
+              <Link to={item.to} className="d-flex align-items-center gap-3 bg-white border-0 rounded-4 p-3 h-100 shadow-sm hover-lift text-decoration-none text-body">
                 <div className={`icon-circle bg-${item.bg}`}>
                   <item.icon size={22} className={`text-${item.text}`} />
                 </div>
@@ -316,7 +325,7 @@ export default function HomePage() {
                     {item.desc}
                   </div>
                 </div>
-              </div>
+              </Link>
             </Col>
           ))}
         </Row>

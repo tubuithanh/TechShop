@@ -3,6 +3,7 @@ const router = express.Router();
 const {
   getProducts,
   getFilterRanges,
+  getHomeStats,
   getProductBySlug,
   getRelatedProducts,
   compareProducts,
@@ -25,6 +26,7 @@ router.get('/', manageViewOnly, getProducts);
 router.post('/compare', compareProducts);
 // Khoảng giá / thông số thực tế cho thanh kéo lọc (đặt TRƯỚC '/:slug' để không bị hiểu nhầm là slug)
 router.get('/filter-ranges', getFilterRanges);
+router.get('/home-stats', getHomeStats); // số liệu trang chủ (KAN-47) - đặt trước '/:slug'
 router.get('/:slug', getProductBySlug);
 router.get('/:id/related', getRelatedProducts);
 

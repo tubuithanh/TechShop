@@ -6,6 +6,11 @@ export const productService = {
     return data;
   },
   // Khoảng giá / thông số thực tế (thấp nhất - cao nhất) làm giới hạn cho thanh kéo lọc
+  // Số liệu thật cho trang chủ: số sản phẩm đang bán, điểm đánh giá trung bình (KAN-47)
+  async getHomeStats() {
+    const { data } = await api.get('/products/home-stats');
+    return data.data;
+  },
   async getFilterRanges(params = {}) {
     const { data } = await api.get('/products/filter-ranges', { params });
     return data.data;

@@ -20,6 +20,7 @@ import ProductQnA from '../components/ProductQnA';
 import { groupSpecs } from '../utils/specs';
 import { sizedImage } from '../utils/imageUrl';
 import usePageTitle from '../hooks/usePageTitle'; // tiêu đề tab theo trang (KAN-37)
+import { RETURN_DAYS } from '../utils/storePolicy'; // cam kết dùng chung với trang chủ (KAN-51)
 
 function formatVND(value) {
   return value?.toLocaleString('vi-VN') + 'đ';
@@ -492,7 +493,7 @@ export default function ProductDetailPage() {
                 : 'Sản phẩm không kèm bảo hành'}
             </div>
             <div>
-              <ArrowRepeat className="text-primary" /> Đổi trả miễn phí 30 ngày nếu lỗi nhà sản xuất
+              <ArrowRepeat className="text-primary" /> Đổi trả miễn phí {RETURN_DAYS} ngày nếu lỗi nhà sản xuất
             </div>
             <ExpressBadge productId={product._id} />
           </div>

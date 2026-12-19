@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { Table } from 'react-bootstrap';
 import LegalPage from '../components/LegalPage';
 import { useSettings } from '../store/SettingsContext';
+import { RETURN_DAYS, INNER_CITY_DELIVERY, WARRANTY_DEVICE_MONTHS, WARRANTY_ACCESSORY_MONTHS } from '../utils/storePolicy'; // cam kết dùng chung với trang chủ (KAN-51)
 
 // Các trang chính sách / hỗ trợ khách hàng liên kết từ footer. Nội dung khớp với cách hệ thống đang hoạt
 // động và với Điều khoản sử dụng (đổi trả 30 ngày, bảo hành tính từ ngày giao, COD/VNPay...).
@@ -20,7 +21,7 @@ export function ReturnPolicyPage() {
       title: 'Điều kiện đổi trả',
       content: (
         <>
-          <p>{shop} hỗ trợ đổi sản phẩm mới <strong>miễn phí trong 30 ngày</strong> kể từ ngày nhận hàng khi sản phẩm gặp một trong các trường hợp:</p>
+          <p>{shop} hỗ trợ đổi sản phẩm mới <strong>miễn phí trong {RETURN_DAYS} ngày</strong> kể từ ngày nhận hàng khi sản phẩm gặp một trong các trường hợp:</p>
           <ul>
             <li>Lỗi kỹ thuật do nhà sản xuất (không lên nguồn, lỗi màn hình, loa, camera, pin phồng...);</li>
             <li>Hư hỏng, móp méo do quá trình vận chuyển (phát hiện khi nhận hàng);</li>
@@ -44,12 +45,12 @@ export function ReturnPolicyPage() {
           </thead>
           <tbody>
             <tr>
-              <td>Trong 30 ngày</td>
+              <td>Trong {RETURN_DAYS} ngày</td>
               <td>Đổi sản phẩm mới cùng phiên bản, miễn phí. Nếu hết hàng: đổi sản phẩm khác hoặc hoàn tiền 100%</td>
               <td>Không áp dụng đổi trả; Quý khách có thể mang đến cửa hàng để được tư vấn thu cũ đổi mới</td>
             </tr>
             <tr>
-              <td>Sau 30 ngày</td>
+              <td>Sau {RETURN_DAYS} ngày</td>
               <td>Bảo hành theo <Link to="/chinh-sach-bao-hanh">Chính sách bảo hành</Link></td>
               <td>Không áp dụng</td>
             </tr>
@@ -81,7 +82,7 @@ export function ReturnPolicyPage() {
       )
     }
   ];
-  return <LegalPage title="Chính sách đổi trả" subtitle={`Đổi mới miễn phí trong 30 ngày nếu sản phẩm lỗi do nhà sản xuất`} effectiveDate={EFFECTIVE} updatedDate={EFFECTIVE} sections={sections} related={{ to: '/chinh-sach-bao-hanh', label: 'Chính sách bảo hành' }} />;
+  return <LegalPage title="Chính sách đổi trả" subtitle={`Đổi mới miễn phí trong ${RETURN_DAYS} ngày nếu sản phẩm lỗi do nhà sản xuất`} effectiveDate={EFFECTIVE} updatedDate={EFFECTIVE} sections={sections} related={{ to: '/chinh-sach-bao-hanh', label: 'Chính sách bảo hành' }} />;
 }
 
 export function WarrantyPolicyPage() {
@@ -93,8 +94,8 @@ export function WarrantyPolicyPage() {
       content: (
         <>
           <p>
-            Sản phẩm được bảo hành chính hãng theo thời hạn ghi trên trang chi tiết của từng sản phẩm (thông thường 12–36
-            tháng với điện thoại, laptop, máy tính bảng; 6–12 tháng với phụ kiện).
+            Sản phẩm được bảo hành chính hãng theo thời hạn ghi trên trang chi tiết của từng sản phẩm (thông thường {WARRANTY_DEVICE_MONTHS}{' '}
+            tháng với điện thoại, laptop, máy tính bảng; {WARRANTY_ACCESSORY_MONTHS} tháng với phụ kiện).
           </p>
           <p className="mb-0">Thời hạn bảo hành được tính <strong>từ ngày đơn hàng được giao thành công</strong>. Hệ thống tự kiểm tra thời hạn khi Quý khách gửi yêu cầu, nên Quý khách không cần giữ phiếu bảo hành giấy.</p>
         </>
@@ -183,7 +184,7 @@ export function ShippingPolicyPage() {
       title: 'Thời gian giao hàng',
       content: (
         <ul className="mb-0">
-          <li>Nội thành các tỉnh/thành có chi nhánh {shop}: giao trong 1–2 ngày làm việc kể từ khi đơn được xác nhận;</li>
+          <li>Nội thành các tỉnh/thành có chi nhánh {shop}: giao trong {INNER_CITY_DELIVERY} kể từ khi đơn được xác nhận;</li>
           <li>Các khu vực khác: 3–5 ngày làm việc;</li>
           <li>Đơn thanh toán qua VNPay được xử lý sau khi thanh toán thành công; thời gian có thể kéo dài vào dịp lễ, Tết hoặc do thời tiết.</li>
         </ul>
