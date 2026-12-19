@@ -173,16 +173,15 @@ export default function CheckoutPage() {
   const handleVoucherCodeChange = (value) => {
     setManualVoucher(true);
     setVoucherCode(value);
-    // Sửa / xóa mã đang áp dụng thì bỏ luôn phần giảm của mã cũ
-    if (appliedCode && value.trim().toUpperCase() !== appliedCode) setAppliedCode(''); // sửa mã -> bỏ mã cũ
+    // SỬA LỖI (KAN-32 / KAN-33): chỉ gõ / xóa chữ trong ô thì CHƯA đổi mã đang áp dụng - trước đây xóa ô hoặc gõ mã
+    // khác là mã hợp lệ bị gỡ âm thầm, tổng tiền tăng lên. Mã chỉ đổi khi bấm "Áp dụng" thành công hoặc bấm "Bỏ mã".
     if (voucherMsg) setVoucherMsg('');
   };
 
   const applyVoucher = async () => {
     const code = voucherCode.trim().toUpperCase();
-    if (!code) {
-      setAppliedCode('');
-      setVoucherMsg('');
+    if (!code) { // UC09 luồng ngoại lệ 1a: chưa nhập mã -> báo, giữ nguyên mã đang áp dụng
+      setVoucherMsg('Vui lòng nhập mã giảm giá');
       return;
     }
     try {
@@ -191,9 +190,17 @@ export default function CheckoutPage() {
       setAppliedCode(code);
       setVoucherMsg(`Áp dụng mã thành công: giảm ${formatVND(q.voucherDiscount)}`);
     } catch (err) {
-      setAppliedCode('');
-      setVoucherMsg(err.response?.data?.message || 'Mã không hợp lệ');
+      // Mã mới không hợp lệ -> chỉ báo lỗi, GIỮ mã cũ đang áp dụng và tổng tiền cũ
+      const reason = err.response?.data?.message || 'Mã không hợp lệ';
+      setVoucherMsg(appliedCode ? `${reason}. Vẫn giữ mã ${appliedCode} đang áp dụng.` : reason);
     }
+  };
+
+  const removeVoucher = () => { // bỏ mã đang áp dụng (nút "Bỏ mã")
+    setManualVoucher(true);
+    setAppliedCode('');
+    setVoucherCode('');
+    setVoucherMsg('Đã bỏ mã giảm giá');
   };
 
   const handlePlaceOrder = async () => {
@@ -529,7 +536,10 @@ export default function CheckoutPage() {
               ))}
               {voucherDiscount > 0 && (
                 <div className="d-flex justify-content-between text-success">
-                  <span>Mã giảm giá {appliedCode}</span>
+                  <span>
+                    Mã giảm giá {appliedCode}{' '}
+                    <Button variant="link" size="sm" className="p-0 align-baseline small" onClick={removeVoucher}>Bỏ mã</Button>
+                  </span>
                   <span>-{formatVND(voucherDiscount)}</span>
                 </div>
               )}
