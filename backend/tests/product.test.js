@@ -66,6 +66,24 @@ describe('Product API', () => {
     expect((await request(app).get('/api/products?limit=3')).body.data).toHaveLength(3); // limit hợp lệ vẫn dùng như cũ
   });
 
+  test('TS_056 (KAN-31): Thêm sản phẩm thiếu tên / giá âm trả thông báo tiếng Việt, không lộ tên trường', async () => {
+    const Admin = require('../models/Admin');
+    const category = await Category.create({ name: 'Điện thoại', slug: 'dien-thoai' });
+    await Admin.create({ name: 'Admin', email: 'admin-056@example.com', password: 'admin123', role: 'admin' });
+    const token = (await request(app).post('/api/auth/login').send({ email: 'admin-056@example.com', password: 'admin123' })).body.accessToken;
+    const create = (body) => request(app).post('/api/products').set('Authorization', `Bearer ${token}`)
+      .send({ title: 'Máy thử 056', categoryId: category._id, variants: [{ color: 'Đen', price: 1000000 }], ...body });
+
+    const noTitle = await create({ title: '' });
+    expect(noTitle.statusCode).toBe(400);
+    expect(noTitle.body.message).toBe('Vui lòng nhập tên sản phẩm');
+    const negPrice = await create({ variants: [{ color: 'Đen', price: -1 }] });
+    expect(negPrice.statusCode).toBe(400);
+    expect(negPrice.body.message).toBe('Phiên bản 1: Giá bán phải lớn hơn hoặc bằng 0');
+    for (const r of [noTitle, negPrice]) expect(r.body.message).not.toMatch(/validation failed|Path|title|variants/);
+    expect((await create({})).statusCode).toBe(201); // dữ liệu hợp lệ vẫn tạo được
+  });
+
   test('TC-11: Trả về 404 khi sản phẩm không tồn tại', async () => {
     const res = await request(app).get('/api/products/khong-ton-tai');
     expect(res.statusCode).toBe(404);
