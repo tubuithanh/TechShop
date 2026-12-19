@@ -47,6 +47,25 @@ describe('Product API', () => {
     expect(res.body.data.title).toBe('Sản phẩm test');
   });
 
+  test('TS_022 (KAN-29): limit âm/0/không phải số -> dùng mặc định 12, không ép thành 1', async () => {
+    const category = await Category.create({ name: 'Phụ kiện', slug: 'phu-kien' });
+    const store = await Store.create({ name: 'Cửa hàng limit' });
+    for (let i = 0; i < 15; i++) {
+      const p = await Product.create({
+        title: `SP limit ${i}`, slug: `sp-limit-${i}`, categoryId: category._id, price: 100000,
+        variants: [{ color: 'Đen', storage: '64GB', price: 100000 }]
+      });
+      await StoreInventory.create({ storeId: store._id, productId: p._id, variantId: p.variants[0]._id, stock: 5 });
+    }
+    expect((await request(app).get('/api/products')).body.data).toHaveLength(12);
+    for (const bad of ['-5', '0', 'abc']) {
+      const res = await request(app).get(`/api/products?limit=${bad}`);
+      expect(res.statusCode).toBe(200);
+      expect(res.body.data).toHaveLength(12);
+    }
+    expect((await request(app).get('/api/products?limit=3')).body.data).toHaveLength(3); // limit hợp lệ vẫn dùng như cũ
+  });
+
   test('TC-11: Trả về 404 khi sản phẩm không tồn tại', async () => {
     const res = await request(app).get('/api/products/khong-ton-tai');
     expect(res.statusCode).toBe(404);
