@@ -407,9 +407,8 @@ const createOrder = asyncHandler(async (req, res) => {
     express = await ex.checkExpress({ items, point: req.body.express, windowId: req.body.express.windowId }); // point = tọa độ khách
     if (!express.ok) return res.status(400).json({ message: 'Không giao hỏa tốc được: ' + express.reason });
     storeId = String(express.store._id); // chi nhánh mở khung hỏa tốc xử lý đơn
-    // Giữ suất (khung giới hạn số đơn): cập nhật có điều kiện, nhiều khách đặt cùng lúc không vượt maxOrders
-    const slot = await require('../models/ExpressWindow').updateOne({ _id: express.window._id, ...ex.openFilter() }, { $inc: { ordersCount: 1 } });
-    if (!slot.modifiedCount) return res.status(409).json({ message: 'Khung giờ hỏa tốc vừa hết suất, vui lòng chọn giao thường' });
+    // Suất của khung giờ chỉ được giữ SAU khi mọi dữ liệu đơn hợp lệ (xem bên dưới) - trước đây giữ suất ở đây,
+    // khách gõ sai SĐT / địa chỉ bị báo lỗi thì suất vẫn bị trừ mà không trả lại.
   }
   if (!storeId) {
     return res.status(400).json({ message: 'Vui lòng chọn cửa hàng xử lý đơn hàng (mô hình đa chi nhánh)' });
@@ -427,6 +426,13 @@ const createOrder = asyncHandler(async (req, res) => {
   // kiểm tra gì - gọi thẳng API vẫn tạo được đơn giao tận nơi không có địa chỉ.
   const addressError = validateDeliveryAddress(deliveryAddress, deliveryMethod);
   if (addressError) return res.status(400).json({ message: addressError });
+
+  // Giữ suất hỏa tốc (khung giới hạn số đơn): cập nhật có điều kiện, nhiều khách đặt cùng lúc không vượt maxOrders.
+  // Tạo đơn thất bại ở bước sau thì trả suất trong khối catch.
+  if (express) {
+    const slot = await require('../models/ExpressWindow').updateOne({ _id: express.window._id, ...require('../utils/express').openFilter() }, { $inc: { ordersCount: 1 } });
+    if (!slot.modifiedCount) return res.status(409).json({ message: 'Khung giờ hỏa tốc vừa hết suất, vui lòng chọn giao thường' });
+  }
 
   let order;
   try {

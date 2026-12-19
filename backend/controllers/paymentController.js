@@ -19,7 +19,7 @@ const LABEL = { vnpay: 'VNPay', momo: 'MoMo' }; // tên hiển thị của cổn
 // Kiểm tra chung trước khi tạo link thanh toán online cho đơn của chính khách hàng. Trả về { error } hoặc { order }.
 async function loadPayableOrder(req, mode) {
   const order = await Order.findById(req.params.orderId);
-  if (!order || order.userId.toString() !== req.account._id.toString()) return { status: 404, error: 'Không tìm thấy đơn hàng' }; // đơn người khác -> coi như không có
+  if (!order || String(order.userId) !== String(req.account._id)) return { status: 404, error: 'Không tìm thấy đơn hàng' }; // String(): đơn tại quầy có userId = null // đơn người khác -> coi như không có
   if (order.paymentMode !== mode) return { status: 400, error: `Đơn hàng không chọn thanh toán qua ${LABEL[mode]}` };
   if (order.paymentStatus === 'paid') return { status: 400, error: 'Đơn hàng đã được thanh toán' }; // chống trả tiền 2 lần
   if (['cancelled', 'returned', 'returning'].includes(order.status)) return { status: 400, error: 'Đơn hàng đã hủy/trả, không thể thanh toán' };
