@@ -67,7 +67,7 @@ const validateVoucher = asyncHandler(async (req, res) => {
     return res.status(400).json({ message: 'Giỏ hàng không có sản phẩm thuộc phạm vi áp dụng của mã này' });
   }
   if (afterPromo < voucher.minOrderValue) {
-    return res.status(400).json({ message: `Đơn hàng tối thiểu ${voucher.minOrderValue.toLocaleString()}đ để áp dụng mã này` });
+    return res.status(400).json({ message: `Đơn hàng tối thiểu ${voucher.minOrderValue.toLocaleString('vi-VN')}đ để áp dụng mã này` });
   }
   if (voucher.perCustomerLimit > 0) { // giới hạn lượt mỗi khách
     const usedByCustomer = await Order.countDocuments({

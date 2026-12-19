@@ -244,7 +244,7 @@ async function placeOrder(userId, input, session) {
       voucher = await Voucher.findOne({ code: String(voucherCode).toUpperCase() }, null, { session }); // mã lưu chữ hoa
       if (!voucher || !voucher.isValidNow()) return await fail(400, 'Mã giảm giá không hợp lệ hoặc đã hết hạn'); // còn hoạt động + trong thời hạn
       if (afterPromoTotal < voucher.minOrderValue) { // chưa đủ giá trị đơn tối thiểu
-        return await fail(400, `Đơn hàng tối thiểu ${voucher.minOrderValue.toLocaleString()}đ để áp dụng mã`);
+        return await fail(400, `Đơn hàng tối thiểu ${voucher.minOrderValue.toLocaleString('vi-VN')}đ để áp dụng mã`);
       }
       const scope = voucherScope(voucher, orderItems, productMap, lineAfterPromo, ctx); // dòng nào thuộc phạm vi mã
       if (scope.error) return await fail(400, scope.error);
