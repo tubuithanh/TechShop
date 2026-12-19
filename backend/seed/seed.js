@@ -303,7 +303,7 @@ async function run() {
     {
       code: 'FREESHIP',
       description: 'Giảm 30.000đ phí vận chuyển',
-      discountType: 'fixed',
+      discountType: 'shipping', // mã giảm phí vận chuyển: tối đa bằng phí ship của đơn (KAN-40)
       discountValue: 30000,
       minOrderValue: 0,
       usageLimit: 0,

@@ -1,10 +1,9 @@
 import { Badge } from 'react-bootstrap';
 import { TicketPerforated, CheckCircleFill } from 'react-bootstrap-icons';
+import { discountText } from '../utils/voucherText';
 
 const vnd = (v) => (v || 0).toLocaleString('vi-VN') + 'đ';
-const describe = (v) => v.description || (v.discountType === 'percent'
-  ? `Giảm ${v.discountValue}%${v.maxDiscountAmount ? ` tối đa ${vnd(v.maxDiscountAmount)}` : ''}`
-  : `Giảm ${vnd(v.discountValue)}`);
+const describe = (v) => v.description || discountText(v); // gồm cả mã giảm phí vận chuyển (KAN-40)
 
 // Gợi ý TOP 3 mã giảm giá có lợi nhất (đã tính số tiền giảm cho giỏ hiện tại) + gợi ý "mua thêm để dùng mã".
 // offers: kết quả /vouchers/suggest; applied: mã đang áp dụng; onPick(code | '') chọn / bỏ mã

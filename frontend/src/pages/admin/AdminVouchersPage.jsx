@@ -7,6 +7,7 @@ import useAdminList from '../../hooks/useAdminList';
 import { useAuth } from '../../store/AuthContext';
 import { useScopeOptions, MultiPicker, ScopeSummary, searchProducts, idsOf, labelsOf } from '../../components/admin/ScopePicker';
 import AuditStamp from '../../components/admin/AuditStamp';
+import { DAY_NAMES, WEEK_ORDER, ruleTexts } from '../../utils/voucherText';
 
 // Ô ngày (yyyy-mm-dd, giờ Việt Nam): bắt đầu = 00:00, hết hạn = 23:59:59 của ngày đã chọn. Trước đây gửi thẳng
 // "yyyy-mm-dd" (= 00:00) làm mã hết hạn từ ĐẦU ngày hết hạn, sớm hơn 1 ngày so với ý người tạo.
@@ -32,7 +33,9 @@ const emptyForm = {
   categoryIds: [],
   productIds: [],
   storeIds: [],
-  tierKeys: []
+  tierKeys: [],
+  weekdays: [], // ngày áp dụng trong tuần (trống = mọi ngày) - KAN-41
+  firstOrderOnly: false // chỉ cho đơn hàng đầu tiên - KAN-42
 };
 
 export default function AdminVouchersPage() {
@@ -67,7 +70,7 @@ export default function AdminVouchersPage() {
     setForm(
       v
         ? { ...emptyForm, ...v, maxDiscountAmount: v.maxDiscountAmount ?? '', startDate: toInputDate(v.startDate), endDate: toInputDate(v.endDate),
-            categoryIds: idsOf(v.categoryIds), productIds: idsOf(v.productIds), storeIds: idsOf(v.storeIds), tierKeys: v.tierKeys || [] }
+            categoryIds: idsOf(v.categoryIds), productIds: idsOf(v.productIds), storeIds: idsOf(v.storeIds), tierKeys: v.tierKeys || [], weekdays: v.weekdays || [], firstOrderOnly: !!v.firstOrderOnly }
         : emptyForm
     );
     setProductLabels(labelsOf(v?.productIds, 'title'));
@@ -91,7 +94,9 @@ export default function AdminVouchersPage() {
       categoryIds: form.categoryIds,
       productIds: form.productIds,
       storeIds: form.storeIds,
-      tierKeys: form.tierKeys
+      tierKeys: form.tierKeys,
+      weekdays: form.weekdays,
+      firstOrderOnly: form.firstOrderOnly
     };
     try {
       if (editingId) await voucherService.update(editingId, payload);
@@ -166,13 +171,14 @@ export default function AdminVouchersPage() {
                   >
                     <option value="percent">Giảm theo %</option>
                     <option value="fixed">Giảm số tiền cố định</option>
+                    <option value="shipping">Giảm phí vận chuyển</option>
                   </Form.Select>
                 </Form.Group>
               </Col>
               <Col md={6}>
                 <Form.Group>
                   <Form.Label>
-                    {form.discountType === 'percent' ? 'Phần trăm giảm (VD: 10)' : 'Số tiền giảm (VNĐ)'}
+                    {form.discountType === 'percent' ? 'Phần trăm giảm (VD: 10)' : form.discountType === 'shipping' ? 'Giảm phí vận chuyển tối đa (VNĐ, không vượt quá phí ship của đơn)' : 'Số tiền giảm (VNĐ)'}
                   </Form.Label>
                   <Form.Control
                     required
@@ -203,6 +209,31 @@ export default function AdminVouchersPage() {
                     onChange={(e) => setForm({ ...form, minOrderValue: e.target.value })}
                   />
                 </Form.Group>
+              </Col>
+              <Col md={12}>
+                <Form.Group>
+                  <Form.Label>Ngày áp dụng trong tuần (không chọn = mọi ngày)</Form.Label>
+                  <div className="d-flex flex-wrap gap-3">
+                    {WEEK_ORDER.map((d) => (
+                      <Form.Check
+                        key={d}
+                        type="checkbox"
+                        id={`voucher-day-${d}`}
+                        label={DAY_NAMES[d]}
+                        checked={form.weekdays.includes(d)}
+                        onChange={(e) => setForm({ ...form, weekdays: e.target.checked ? [...form.weekdays, d] : form.weekdays.filter((x) => x !== d) })}
+                      />
+                    ))}
+                  </div>
+                </Form.Group>
+                <Form.Check
+                  className="mt-2"
+                  type="switch"
+                  id="voucher-first-order"
+                  label="Chỉ áp dụng cho đơn hàng đầu tiên của khách"
+                  checked={form.firstOrderOnly}
+                  onChange={(e) => setForm({ ...form, firstOrderOnly: e.target.checked })}
+                />
               </Col>
               <Col md={6}>
                 <Form.Group>
@@ -311,9 +342,9 @@ export default function AdminVouchersPage() {
             {vouchers.map((v) => (
               <tr key={v._id}>
                 <td className="fw-medium">{v.code}<AuditStamp audit={v.audit} /></td>
-                <td>{v.description}</td>
+                <td>{v.description}{ruleTexts(v).map((t) => <div key={t} className="small text-muted">{t}</div>)}</td>
                 <td>
-                  {v.discountType === 'percent' ? `${v.discountValue}%` : `${v.discountValue.toLocaleString()}đ`}
+                  {v.discountType === 'percent' ? `${v.discountValue}%` : `${v.discountValue.toLocaleString('vi-VN')}đ${v.discountType === 'shipping' ? ' phí ship' : ''}`}
                 </td>
                 <td className="small" style={{ maxWidth: 220 }}><ScopeSummary v={v} tiers={scopeOptions.tiers} /></td>
                 <td>

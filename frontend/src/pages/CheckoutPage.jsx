@@ -159,7 +159,7 @@ export default function CheckoutPage() {
   useEffect(() => {
     if (!cartKey || user?.role !== 'customer') return undefined;
     let alive = true;
-    const t = setTimeout(() => voucherService.suggest(selectedStoreId).then((d) => { // chờ 300ms (đổi chi nhánh liên tục chỉ gọi 1 lần)
+    const t = setTimeout(() => voucherService.suggest(selectedStoreId, deliveryMethod).then((d) => { // chờ 300ms (đổi chi nhánh liên tục chỉ gọi 1 lần)
       if (!alive) return;
       setOffers(d);
       const best = d.eligible[0]; // mã có lợi nhất
@@ -170,7 +170,7 @@ export default function CheckoutPage() {
     }).catch(() => alive && setOffers(null)), 300);
     return () => { alive = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cartKey, selectedStoreId, user?.role]);
+  }, [cartKey, selectedStoreId, deliveryMethod, user?.role]);
   const pickOffer = (code) => {
     setManualVoucher(true);
     setVoucherCode(code); setAppliedCode(code);

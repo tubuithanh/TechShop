@@ -3,11 +3,12 @@ import { Link } from 'react-router-dom';
 import { Badge, Button, Nav, Spinner, Alert } from 'react-bootstrap';
 import { TicketPerforated, Clock, Lock, ClockHistory, Copy, Check2, PiggyBank, Gem } from 'react-bootstrap-icons';
 import api from '../../services/api';
+import { ruleTexts } from '../../utils/voucherText';
 
 const vnd = (v) => (v || 0).toLocaleString('vi-VN') + 'đ';
 const date = (d) => new Date(d).toLocaleDateString('vi-VN');
 const daysLeft = (d) => Math.max(0, Math.ceil((new Date(d) - Date.now()) / 86400000));
-const headline = (v) => (v.discountType === 'percent' ? `Giảm ${v.discountValue}%` : `Giảm ${vnd(v.discountValue)}`);
+const headline = (v) => (v.discountType === 'percent' ? `Giảm ${v.discountValue}%` : v.discountType === 'shipping' ? `Giảm ${vnd(v.discountValue)} phí vận chuyển` : `Giảm ${vnd(v.discountValue)}`);
 
 function VoucherCard({ v, kind }) {
   const [copied, setCopied] = useState(false);
@@ -18,7 +19,8 @@ function VoucherCard({ v, kind }) {
   const scope = [
     v.categories?.length ? `Danh mục: ${v.categories.map((c) => c.name).join(', ')}` : '',
     v.products?.length ? `Sản phẩm: ${v.products.map((p) => p.title).slice(0, 3).join(', ')}${v.products.length > 3 ? '…' : ''}` : '',
-    v.stores?.length ? `Chỉ tại: ${v.stores.join(', ')}` : ''
+    v.stores?.length ? `Chỉ tại: ${v.stores.join(', ')}` : '',
+    ...ruleTexts(v) // ngày áp dụng / đơn đầu tiên (KAN-41, KAN-42)
   ].filter(Boolean);
   // Link "Dùng ngay": tới đúng danh mục / sản phẩm của mã, không thì về trang chủ
   const shopLink = v.products?.length === 1 ? `/products/${v.products[0].slug}` : v.categories?.length ? `/products?categoryId=${v.categories[0]._id}` : '/products';

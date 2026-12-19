@@ -26,6 +26,7 @@ const { orderVat, allocateAmount } = require('../utils/vat'); // tính VAT, chia
 const { createCardsForOrder, voidCardsForOrder } = require('../utils/warrantyCards'); // phiếu bảo hành điện tử
 const { customerTier, activePromotions, applyPromotions, voucherScope, claimPromotions } = require('../utils/promotions'); // khuyến mãi tự động
 const { pointsForOrder, getLoyaltyConfig } = require('../utils/loyalty'); // điểm thành viên
+const { extraRulesError, shippingDiscount, SHIPPING_ZERO_ERROR } = require('../utils/voucherRules'); // ngày trong tuần / đơn đầu tiên / mã giảm phí ship
 
 const SHIPPING_FEE_DEFAULT = 30000; // phí ship mặc định khi chưa cấu hình (30.000đ)
 const MAX_NOTE_LENGTH = 500; // ghi chú đơn hàng tối đa 500 ký tự
@@ -256,14 +257,20 @@ async function placeOrder(userId, input, session) {
         );
         if (usedByCustomer >= voucher.perCustomerLimit) return await fail(400, 'Bạn đã sử dụng hết lượt cho mã giảm giá này');
       }
+      // SỬA LỖI (KAN-41 / KAN-42): mã chỉ dùng vào một số ngày trong tuần / chỉ cho đơn hàng đầu tiên
+      const ruleError = await extraRulesError(voucher, userId, { session });
+      if (ruleError) return await fail(400, ruleError);
+      // SỬA LỖI (KAN-40): mã giảm phí vận chuyển chỉ trừ vào phí ship, đơn không có phí ship thì không áp dụng
+      if (voucher.discountType === 'shipping' && shippingFee <= 0) return await fail(400, SHIPPING_ZERO_ERROR);
       // maxDiscountAmount = 0 là cố ý đặt trần 0đ, khác "chưa đặt" (không giới hạn)
       const maxDiscount = typeof voucher.maxDiscountAmount === 'number' ? voucher.maxDiscountAmount : Infinity;
-      voucherDiscount =
-        voucher.discountType === 'percent'
+      voucherDiscount = voucher.discountType === 'shipping'
+        ? shippingDiscount(voucher, shippingFee) // tối đa bằng phí ship, không đụng tiền hàng
+        : voucher.discountType === 'percent'
           ? Math.round(Math.min((scope.eligibleTotal * voucher.discountValue) / 100, maxDiscount)) // giảm % trên phần hợp lệ, có trần
           // Mã giới hạn sản phẩm: không giảm quá tiền các sản phẩm đó; mã chung: được trừ cả phí ship như trước
           : Math.round(Math.min(voucher.discountValue, scope.limited ? scope.eligibleTotal : afterPromoTotal + shippingFee));
-      const itemPart = Math.min(voucherDiscount, scope.eligibleTotal); // phần giảm rơi vào tiền hàng (phần dư rơi vào phí ship)
+      const itemPart = voucher.discountType === 'shipping' ? 0 : Math.min(voucherDiscount, scope.eligibleTotal); // phần giảm rơi vào tiền hàng (phần dư rơi vào phí ship)
       const shares = allocateAmount(itemPart, scope.eligibleIndexes.map((i) => lineAfterPromo[i])); // chia theo tỷ lệ tiền từng dòng
       scope.eligibleIndexes.forEach((idx, k) => { voucherLines[idx] = shares[k]; });
     }

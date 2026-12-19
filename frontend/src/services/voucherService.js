@@ -6,8 +6,8 @@ export const voucherService = {
     return data.data;
   },
   // Top 3 mã có lợi nhất cho giỏ hàng của khách (đã tính số tiền giảm)
-  async suggest(storeId) {
-    const { data } = await api.get('/vouchers/suggest', { params: { storeId: storeId || undefined } });
+  async suggest(storeId, deliveryMethod) { // deliveryMethod: để biết đơn có phí ship (mã giảm phí vận chuyển, KAN-40)
+    const { data } = await api.get('/vouchers/suggest', { params: { storeId: storeId || undefined, deliveryMethod: deliveryMethod || undefined } });
     return data.data;
   },
   // Admin
