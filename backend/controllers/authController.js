@@ -522,6 +522,11 @@ const resetPassword = asyncHandler(async (req, res) => {
 // email MỚI để chắc chắn email đó là của khách.
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/; // kiểm tra dạng email đơn giản
 
+// Email đã thuộc tài khoản khác chưa? Kiểm tra CẢ khách hàng (users) lẫn nhân viên/admin (admins) - QĐ01: email
+// là duy nhất trên toàn hệ thống. (KAN-30 / TS_052: trước đây chỉ kiểm tra users nên khách đổi được sang email admin)
+const emailTakenByOther = async (email, userId) =>
+  Boolean((await User.exists({ email, _id: { $ne: userId } })) || (await Admin.exists({ email })));
+
 // @route POST /api/auth/email/request-otp { email, currentPassword? }
 const requestEmailChange = asyncHandler(async (req, res) => {
   if (req.accountRole !== 'customer') return res.status(403).json({ message: 'Chức năng dành cho khách hàng' }); // nhân viên không dùng
@@ -536,7 +541,7 @@ const requestEmailChange = asyncHandler(async (req, res) => {
     const ok = typeof req.body.currentPassword === 'string' && (await user.comparePassword(req.body.currentPassword));
     if (!ok) return res.status(400).json({ message: 'Mật khẩu hiện tại không đúng' });
   }
-  if (await User.exists({ email, _id: { $ne: user._id } })) { // email mới đã thuộc tài khoản khác
+  if (await emailTakenByOther(email, user._id)) { // email mới đã thuộc tài khoản khác (khách hàng hoặc nhân viên)
     return res.status(409).json({ message: 'Email này đã được dùng cho tài khoản khác' });
   }
 
@@ -579,7 +584,7 @@ const verifyEmailChange = asyncHandler(async (req, res) => {
     return res.status(400).json({ message: 'Mã xác nhận không đúng' });
   }
   // Kiểm tra lại: trong lúc chờ mã, email có thể đã bị tài khoản khác đăng ký
-  if (await User.exists({ email, _id: { $ne: req.account._id } })) {
+  if (await emailTakenByOther(email, req.account._id)) {
     await Otp.deleteMany({ userId: req.account._id, purpose: 'change_email' });
     return res.status(409).json({ message: 'Email này đã được dùng cho tài khoản khác' });
   }
