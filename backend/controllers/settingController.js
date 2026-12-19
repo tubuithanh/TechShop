@@ -11,6 +11,7 @@ const Setting = require('../models/Setting'); // bản ghi cấu hình duy nhấ
 const asyncHandler = require('../utils/asyncHandler');
 const { parseTheme } = require('../utils/themes'); // kiểm tra bộ màu
 const { parseFooter } = require('../utils/footer'); // kiểm tra chân trang
+const { parseSocialLinks } = require('../utils/socialLinks'); // chỉ nhận https:// (KAN-56, KAN-57)
 
 async function getOrCreateSettings() {
   let settings = await Setting.findOne(); // chỉ có 1 bản ghi cấu hình
@@ -37,6 +38,13 @@ const updateSettings = asyncHandler(async (req, res) => {
   // showDemoAccounts (/api/settings/demo-accounts), homeSlidesSeeded (cờ nội bộ) cũng có API / kiểm tra riêng.
   // Trước đây gửi chúng vào đây thì ghi thẳng không kiểm tra (orderSla kiểu Mixed sai -> hỏng trang "Việc cần làm").
   const { _id, createdAt, updatedAt, __v, socialLinks, seo, theme, footer, rateLimitEnabled, rateLimits, loyalty, orderSla, einvoice, showDemoAccounts, homeSlidesSeeded, ...allowedFields } = req.body;
+  // SỬA LỖI (KAN-56 / TS_118, KAN-57 / TS_119): liên kết mạng xã hội trước đây ghi thẳng, nhận cả "fb.com/NEW" và "javascript:..."
+  let socialValue = null;
+  if (socialLinks !== undefined) {
+    const parsedSocial = parseSocialLinks(socialLinks);
+    if (parsedSocial.error) return res.status(400).json({ message: parsedSocial.error });
+    socialValue = parsedSocial.links;
+  }
   // Chân trang: kiểm tra đường dẫn / độ dài trước khi ghi
   let footerValue = null;
   if (footer !== undefined) {
@@ -55,7 +63,7 @@ const updateSettings = asyncHandler(async (req, res) => {
   // socialLinks/seo là object lồng nhau - Object.assign(settings, {socialLinks:{facebook:'x'}}) sẽ
   // THAY THẾ TOÀN BỘ subdocument, xoá mất các field khác (zalo/youtube/instagram) về mặc định rỗng
   // nếu client chỉ gửi 1 field trong đó. Gộp (merge) thủ công thay vì ghi đè cả object.
-  if (socialLinks) settings.socialLinks = { ...settings.toObject().socialLinks, ...socialLinks }; // gộp, không ghi đè cả object
+  if (socialValue) settings.socialLinks = { ...settings.toObject().socialLinks, ...socialValue }; // gộp, không ghi đè cả object
   if (seo) settings.seo = { ...settings.toObject().seo, ...seo }; // gộp
   if (themePatch) settings.theme = { ...settings.toObject().theme, ...themePatch }; // gộp
   if (footerValue) settings.footer = footerValue;
