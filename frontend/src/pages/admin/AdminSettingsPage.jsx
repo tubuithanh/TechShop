@@ -15,6 +15,9 @@ import FooterSettingsPanel from '../../components/admin/FooterSettingsPanel';
 import { settingService } from '../../services/settingService';
 import { normalizeFooter, fillFooterText } from '../../utils/footer';
 import { useSettings } from '../../store/SettingsContext';
+import { socialUrlError } from '../../utils/socialLinks'; // KAN-56, KAN-57
+
+const SOCIAL_FIELDS = [['facebook', 'Facebook'], ['zalo', 'Zalo'], ['youtube', 'YouTube'], ['instagram', 'Instagram']];
 
 const TABS = [
   { key: 'general', label: 'Thông tin chung', icon: Gear },
@@ -97,6 +100,9 @@ export default function AdminSettingsPage() {
 
   const isDirty = useMemo(() => JSON.stringify(form) !== JSON.stringify(settings), [form, settings]);
   const emailError = form.contactEmail && !EMAIL_RE.test(form.contactEmail) ? 'Email không đúng định dạng' : null;
+  // KAN-56 / KAN-57: liên kết mạng xã hội phải là https:// (không nhận "fb.com/..." hay "javascript:...")
+  const socialErrors = Object.fromEntries(SOCIAL_FIELDS.map(([k, label]) => [k, socialUrlError(form.socialLinks?.[k], label)]));
+  const socialError = Object.values(socialErrors).find(Boolean) || null;
 
   const setField = (path, value) => {
     setForm((prev) => {
@@ -130,9 +136,9 @@ export default function AdminSettingsPage() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (emailError) {
+    if (emailError || socialError) {
       setActiveTab('contact');
-      setFeedback({ type: 'danger', message: emailError });
+      setFeedback({ type: 'danger', message: emailError || socialError });
       return;
     }
     // Bật bảo trì ảnh hưởng TOÀN BỘ khách truy cập - luôn xác nhận lại trước khi lưu
@@ -192,7 +198,7 @@ export default function AdminSettingsPage() {
                   className="d-flex align-items-center gap-2 rounded-3 small fw-medium"
                 >
                   <t.icon /> {t.label}
-                  {t.key === 'contact' && emailError && <Badge bg="danger" className="ms-auto">!</Badge>}
+                  {t.key === 'contact' && (emailError || socialError) && <Badge bg="danger" className="ms-auto">!</Badge>}
                 </Nav.Link>
               ))}
             </Nav>
@@ -284,40 +290,52 @@ export default function AdminSettingsPage() {
                         <InputGroup size="sm">
                           <InputGroup.Text><Facebook /></InputGroup.Text>
                           <Form.Control
-                            placeholder="Link Facebook"
+                            placeholder="https://..."
+                            aria-label="Link Facebook"
                             value={form.socialLinks?.facebook || ''}
+                            isInvalid={!!socialErrors.facebook}
                             onChange={(e) => setField('socialLinks.facebook', e.target.value)}
                           />
+                          <Form.Control.Feedback type="invalid">{socialErrors.facebook}</Form.Control.Feedback>
                         </InputGroup>
                       </Col>
                       <Col xs={6}>
                         <InputGroup size="sm">
                           <InputGroup.Text><Chat /></InputGroup.Text>
                           <Form.Control
-                            placeholder="Link Zalo"
+                            placeholder="https://..."
+                            aria-label="Link Zalo"
                             value={form.socialLinks?.zalo || ''}
+                            isInvalid={!!socialErrors.zalo}
                             onChange={(e) => setField('socialLinks.zalo', e.target.value)}
                           />
+                          <Form.Control.Feedback type="invalid">{socialErrors.zalo}</Form.Control.Feedback>
                         </InputGroup>
                       </Col>
                       <Col xs={6}>
                         <InputGroup size="sm">
                           <InputGroup.Text><Youtube /></InputGroup.Text>
                           <Form.Control
-                            placeholder="Link Youtube"
+                            placeholder="https://..."
+                            aria-label="Link Youtube"
                             value={form.socialLinks?.youtube || ''}
+                            isInvalid={!!socialErrors.youtube}
                             onChange={(e) => setField('socialLinks.youtube', e.target.value)}
                           />
+                          <Form.Control.Feedback type="invalid">{socialErrors.youtube}</Form.Control.Feedback>
                         </InputGroup>
                       </Col>
                       <Col xs={6}>
                         <InputGroup size="sm">
                           <InputGroup.Text><Instagram /></InputGroup.Text>
                           <Form.Control
-                            placeholder="Link Instagram"
+                            placeholder="https://..."
+                            aria-label="Link Instagram"
                             value={form.socialLinks?.instagram || ''}
+                            isInvalid={!!socialErrors.instagram}
                             onChange={(e) => setField('socialLinks.instagram', e.target.value)}
                           />
+                          <Form.Control.Feedback type="invalid">{socialErrors.instagram}</Form.Control.Feedback>
                         </InputGroup>
                       </Col>
                     </Row>

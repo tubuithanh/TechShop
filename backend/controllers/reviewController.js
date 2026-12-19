@@ -29,17 +29,8 @@ const eligibility = asyncHandler(async (req, res) => {
   res.json({ data: { eligible: !!purchase, orderId: purchase?._id || null, review } }); // eligible = đã nhận hàng
 });
 
-// Tính lại điểm sao trung bình + số đánh giá lưu trên sản phẩm (hiển thị nhanh ở danh sách sản phẩm)
-async function recomputeProductRating(productId) {
-  const stats = await Review.aggregate([
-    { $match: { productId } },
-    { $group: { _id: '$productId', avgRating: { $avg: '$rating' }, count: { $sum: 1 } } }
-  ]);
-  await Product.findByIdAndUpdate(productId, {
-    ratingAverage: stats.length > 0 ? Math.round(stats[0].avgRating * 10) / 10 : 0, // làm tròn 1 chữ số thập phân
-    ratingCount: stats.length > 0 ? stats[0].count : 0
-  });
-}
+// Điểm sao trung bình + số đánh giá lưu trên sản phẩm: model Review tự tính lại sau mỗi lần lưu / xóa đánh giá
+// (utils/productRating.js - KAN-46), không cần gọi riêng ở từng API.
 
 const MAX_REVIEW_IMAGES = 5; // tối đa 5 ảnh mỗi đánh giá
 // Ảnh: mảng tối đa 5 đường dẫn http(s)
@@ -178,7 +169,6 @@ const createReview = asyncHandler(async (req, res) => {
     throw err;
   });
 
-  await recomputeProductRating(review.productId); // cập nhật điểm trung bình sản phẩm
 
   res.status(201).json({ data: publicReview(review) });
 });
@@ -213,8 +203,7 @@ const updateReview = asyncHandler(async (req, res) => {
   if (message !== undefined) review.message = String(message).trim();
   if (images !== undefined) review.images = images;
   review.editedAt = new Date(); // hiển thị "đã chỉnh sửa"
-  await review.save();
-  await recomputeProductRating(review.productId);
+  await review.save(); // model tự cập nhật điểm trung bình sản phẩm
 
   const populated = await Review.findById(review._id).populate('userId', 'displayName avatar');
   res.json({ data: publicReview(populated) });

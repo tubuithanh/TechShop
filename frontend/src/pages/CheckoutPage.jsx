@@ -87,6 +87,7 @@ export default function CheckoutPage() {
   const [quote, setQuote] = useState(null); // tổng tiền do backend tính (nguồn chính xác)
   const [voucherMsg, setVoucherMsg] = useState('');
   const [error, setError] = useState('');
+  // KAN-54: nút "Đặt hàng" gắn data-float-avoid - nút chat nổi tự ẩn khi đè lên nút
   const [submitting, setSubmitting] = useState(false);
 
   // Chọn sẵn chi nhánh ĐỦ HÀNG cho cả giỏ (API xếp chi nhánh đủ hàng lên đầu); tải lại khi giỏ thay đổi
@@ -572,6 +573,7 @@ export default function CheckoutPage() {
             className="w-100 fw-medium py-2 mt-3"
             disabled={submitting}
             onClick={handlePlaceOrder}
+            data-float-avoid
           >
             {submitting ? 'Đang xử lý...' : 'Đặt hàng'}
           </Button>

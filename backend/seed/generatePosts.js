@@ -1,4 +1,5 @@
 const { makeSlug } = require('../utils/slug');
+const { randomSameCategory } = require('../utils/postPairs'); // ghép cặp cùng danh mục (KAN-44)
 
 function pick(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
@@ -73,10 +74,10 @@ function makePostImage(title, categoryKey, size = 800) {
 function buildTitle(catKey, ctx) {
   const { productA, productB, categoryLabel, brandLabel } = ctx;
   if (catKey === 'tu_van') {
+    // Mẫu so sánh chỉ dùng khi có sản phẩm thứ hai CÙNG danh mục (KAN-44)
     return pick([
-      `Nên chọn ${productA} hay ${productB}?`,
+      ...(productB ? [`Nên chọn ${productA} hay ${productB}?`, `So sánh ${productA} và ${productB}: đâu là lựa chọn tốt hơn?`] : []),
       `Kinh nghiệm chọn mua ${categoryLabel.toLowerCase()} phù hợp nhu cầu`,
-      `So sánh ${productA} và ${productB}: đâu là lựa chọn tốt hơn?`,
       `Tư vấn: có nên nâng cấp lên ${productA} lúc này?`
     ]);
   }
@@ -112,10 +113,12 @@ function generatePosts(count, { admins, products, categoryNames, brandNames }) {
   for (let i = 1; i <= count; i++) {
     const catKey = pick(CATEGORY_KEYS);
     const productA = pick(products);
-    const productB = pick(products);
+    // SỬA LỖI (KAN-44 / TS_089): sản phẩm thứ hai trước đây chọn ngẫu nhiên trong TẤT CẢ sản phẩm -> bài
+    // "So sánh tai nghe và laptop". Nay chỉ chọn trong cùng danh mục với sản phẩm thứ nhất.
+    const productB = randomSameCategory(productA, products);
     const categoryLabel = pick(categoryNames);
     const brandLabel = pick(brandNames);
-    const title = buildTitle(catKey, { productA: productA.title, productB: productB.title, categoryLabel, brandLabel });
+    const title = buildTitle(catKey, { productA: productA.title, productB: productB?.title, categoryLabel, brandLabel });
     const shortDescription = `Bài viết ${CATEGORY_LABEL_VI[catKey]} dành cho bạn đọc quan tâm tới ${categoryLabel.toLowerCase()}.`;
     const content =
       `${shortDescription} Nội dung được đội ngũ biên tập TechShop tổng hợp và biên soạn nhằm mang lại thông tin hữu ích, ` +
@@ -137,7 +140,7 @@ function generatePosts(count, { admins, products, categoryNames, brandNames }) {
       shortDescription,
       content,
       isFeatured: Math.random() < 0.03,
-      relatedProductIds: [productA._id, productB._id],
+      relatedProductIds: productB ? [productA._id, productB._id] : [productA._id],
       isPublished: Math.random() < 0.95,
       viewCount: randInt(0, 5000),
       createdAt: randomPastDate()
@@ -146,4 +149,4 @@ function generatePosts(count, { admins, products, categoryNames, brandNames }) {
   return posts;
 }
 
-module.exports = { generatePosts };
+module.exports = { generatePosts, makePostImage };

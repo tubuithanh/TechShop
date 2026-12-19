@@ -8,6 +8,7 @@ import { useAuth } from '../../store/AuthContext';
 import { useScopeOptions, MultiPicker, ScopeSummary, searchProducts, idsOf, labelsOf } from '../../components/admin/ScopePicker';
 import AuditStamp from '../../components/admin/AuditStamp';
 import { DAY_NAMES, WEEK_ORDER, ruleTexts } from '../../utils/voucherText';
+import { MAX_VOUCHER_AMOUNT, MIN_MAX_DISCOUNT, voucherLimitError, bigDiscountWarning } from '../../utils/voucherLimits'; // KAN-48
 
 // Ô ngày (yyyy-mm-dd, giờ Việt Nam): bắt đầu = 00:00, hết hạn = 23:59:59 của ngày đã chọn. Trước đây gửi thẳng
 // "yyyy-mm-dd" (= 00:00) làm mã hết hạn từ ĐẦU ngày hết hạn, sớm hơn 1 ngày so với ý người tạo.
@@ -80,6 +81,11 @@ export default function AdminVouchersPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setFormError('');
+    // KAN-48 / TS_093: chặn mức giảm vượt giới hạn và hỏi lại khi mức giảm lớn (cùng giới hạn với backend)
+    const limitError = voucherLimitError(form);
+    if (limitError) return setFormError(limitError);
+    const warning = bigDiscountWarning(form);
+    if (warning && !window.confirm(`${warning}\n\nBạn có chắc muốn lưu mã này?`)) return;
     const payload = {
       code: form.code,
       description: form.description,
@@ -194,9 +200,12 @@ export default function AdminVouchersPage() {
                     <Form.Label>Giảm tối đa (VNĐ)</Form.Label>
                     <Form.Control
                       type="number"
+                      min={MIN_MAX_DISCOUNT}
+                      max={MAX_VOUCHER_AMOUNT}
                       value={form.maxDiscountAmount}
                       onChange={(e) => setForm({ ...form, maxDiscountAmount: e.target.value })}
                     />
+                    <Form.Text className="text-muted">Để trống nếu không giới hạn; nếu nhập: từ 1.000đ đến 50.000.000đ</Form.Text>
                   </Form.Group>
                 </Col>
               )}

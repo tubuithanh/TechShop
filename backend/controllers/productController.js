@@ -18,6 +18,28 @@ const { NUMERIC_KEYS } = require('../utils/specNumbers');
 // @route GET /api/products/filter-ranges?categoryId=&brandId=&keyword=
 // Khoảng giá trị THỰC TẾ (thấp nhất - cao nhất) của giá bán và các thông số dạng số - làm giới hạn cho thanh kéo
 // lọc ở trang danh sách sản phẩm. keys: danh sách thông số cần tính (chỉ nhận khóa trong NUMERIC_KEYS).
+// @route GET /api/products/home-stats - số liệu thật cho các ô thống kê ở trang chủ (SỬA LỖI KAN-47 / TS_092)
+// Trước đây trang chủ ghi cố định "1.000+ sản phẩm" và "4.6/5" trong khi thực tế 263 sản phẩm, trung bình 3,8/5.
+// productCount: sản phẩm đang bán (cùng điều kiện với danh sách sản phẩm); ratingAverage: trung bình mọi đánh giá
+// của các sản phẩm đó (cùng cách tính với phần đánh giá ở trang chi tiết).
+const getHomeStats = asyncHandler(async (req, res) => {
+  const activeIds = await Product.distinct('_id', { isActive: true });
+  const [row] = await Review.aggregate([
+    { $match: { productId: { $in: activeIds } } },
+    { $group: { _id: null, avg: { $avg: '$rating' }, count: { $sum: 1 } } }
+  ]);
+  res.json({ data: { productCount: activeIds.length, ratingAverage: row ? Math.round(row.avg * 10) / 10 : 0, ratingCount: row?.count || 0 } });
+});
+
+// @route GET /api/products/admin/config-price-check - cảnh báo giá ngược cấu hình cho trang quản trị (SỬA LỖI KAN-45 / TS_090)
+// Cùng dòng máy mà bản cấu hình cao (RAM / SSD / kích thước lớn hơn) lại rẻ hơn bản cấu hình thấp -> liệt kê để admin sửa.
+const getConfigPriceCheck = asyncHandler(async (req, res) => {
+  const { findConfigPriceInversions } = require('../utils/configPricing');
+  const products = await Product.find({ isActive: true }).select('title categoryId brandId price salePrice effectivePrice').lean();
+  const pairs = findConfigPriceInversions(products);
+  res.json({ data: { count: pairs.length, pairs: pairs.slice(0, 200) } });
+});
+
 const getFilterRanges = asyncHandler(async (req, res) => {
   const { categoryId, brandId, keyword } = req.query;
   const match = { isActive: true, ...(searchFilter(keyword) || {}) };
@@ -358,6 +380,8 @@ const deleteProductPermanently = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  getHomeStats,
+  getConfigPriceCheck,
   checkPermanentDelete,
   deleteProductPermanently,
   getFilterRanges,

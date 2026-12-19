@@ -437,7 +437,12 @@ function generateProducts({ categoryIdBySlug, brandIdByName, categoryLabelBySlug
     const { mode, options: fixedOptions, maxColors = 3 } = VARIANT_MODE[catDef.slug];
     for (const [brand, models] of Object.entries(catDef.brands)) {
       for (const model of models) {
-        for (const config of mode === 'config' ? catDef.variants : [null]) {
+        // SỬA LỖI (KAN-45 / TS_090): trước đây mỗi cấu hình laptop / màn hình lấy giá ngẫu nhiên riêng -> bản cấu hình
+        // cao rẻ hơn bản thấp. Nay cả dòng máy dùng chung 1 giá gốc + 1 mức giảm, cấu hình sau (cao hơn) đắt thêm mỗi bậc.
+        const modelBasePrice = randInt(catDef.priceRange[0], catDef.priceRange[1]);
+        const modelDiscountRate = Math.random() < 0.6 ? randInt(5, 25) / 100 : 0;
+        const configList = mode === 'config' ? catDef.variants : [null];
+        for (const [configIndex, config] of configList.entries()) {
       globalIndex += 1;
       const title = config ? `${model} ${config}` : model;
       const options = mode === 'options' ? pickOrdered(fixedOptions || catDef.variants, 1, 3) : [''];
@@ -458,8 +463,9 @@ function generateProducts({ categoryIdBySlug, brandIdByName, categoryLabelBySlug
       const { featuredImage, imageURLs } = buildImages({ title, categorySlug: catDef.slug, brand, variant, specs });
 
       const [minPrice, maxPrice] = catDef.priceRange;
-      const basePrice = randInt(minPrice, maxPrice);
-      const discountRate = Math.random() < 0.6 ? randInt(5, 25) / 100 : 0;
+      const configStep = catDef.slug === 'man-hinh' ? 0.2 : 0.15; // giống utils/configPricing.js
+      const basePrice = config ? roundPrice(modelBasePrice * (1 + configStep * configIndex)) : randInt(minPrice, maxPrice);
+      const discountRate = config ? modelDiscountRate : Math.random() < 0.6 ? randInt(5, 25) / 100 : 0;
       const variants = [];
       colors.forEach((c, colorIndex) => {
         options.forEach((opt, optionIndex) => {

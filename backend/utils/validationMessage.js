@@ -65,4 +65,35 @@ function translateMongooseError(err) {
   return null;
 }
 
-module.exports = { translateMongooseError };
+// Tên hiển thị theo model - dùng cho thông báo "Không tìm thấy ..." (KAN-28 / KAN-52)
+const MODEL_LABELS = {
+  Order: 'đơn hàng',
+  Product: 'sản phẩm',
+  Cart: 'giỏ hàng',
+  Warranty: 'yêu cầu bảo hành',
+  WarrantyCard: 'phiếu bảo hành',
+  StoreInventory: 'dữ liệu tồn kho',
+  Promotion: 'chương trình khuyến mãi',
+  Voucher: 'mã giảm giá',
+  Brand: 'thương hiệu',
+  Category: 'danh mục',
+  Admin: 'tài khoản nhân viên',
+  User: 'tài khoản',
+  ProductCollection: 'bộ sưu tập',
+  Post: 'bài viết',
+  Review: 'đánh giá',
+  Store: 'cửa hàng',
+  Slide: 'banner',
+  Notification: 'thông báo',
+  PermissionGroup: 'nhóm quyền'
+};
+
+// CastError khi tìm theo _id (mã trên đường dẫn sai định dạng ObjectId) = bản ghi đó không tồn tại -> "Không tìm thấy ..."
+// Trả null với lỗi khác (VD trường dữ liệu gửi lên sai kiểu vẫn là 400 "... không đúng định dạng")
+function notFoundMessageForCast(err) {
+  if (!err || err.name !== 'CastError' || err.path !== '_id') return null;
+  const modelName = err.model?.modelName || (String(err.message).match(/for model "([^"]+)"/) || [])[1];
+  return `Không tìm thấy ${MODEL_LABELS[modelName] || 'dữ liệu'}`;
+}
+
+module.exports = { translateMongooseError, notFoundMessageForCast };
