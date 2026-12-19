@@ -5,7 +5,8 @@ const voucherSchema = new mongoose.Schema(
   {
     code: { type: String, required: true, unique: true, uppercase: true },
     description: String,
-    discountType: { type: String, enum: ['percent', 'fixed'], required: true },
+    // percent = giảm % tiền hàng | fixed = giảm số tiền cố định | shipping = giảm phí vận chuyển (tối đa bằng phí ship, KAN-40)
+    discountType: { type: String, enum: ['percent', 'fixed', 'shipping'], required: true },
     discountValue: { type: Number, required: true },
     maxDiscountAmount: Number, // áp dụng khi discountType = percent
     minOrderValue: { type: Number, default: 0 },
@@ -18,6 +19,8 @@ const voucherSchema = new mongoose.Schema(
     productIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
     storeIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Store' }],
     tierKeys: [{ type: String }],
+    weekdays: [{ type: Number, min: 0, max: 6 }], // ngày áp dụng trong tuần theo giờ VN (0 = Chủ nhật ... 6 = Thứ 7); trống = mọi ngày (KAN-41)
+    firstOrderOnly: { type: Boolean, default: false }, // chỉ áp dụng cho đơn hàng đầu tiên của khách (KAN-42)
     startDate: { type: Date, default: Date.now },
     endDate: { type: Date, required: true },
     isActive: { type: Boolean, default: true }

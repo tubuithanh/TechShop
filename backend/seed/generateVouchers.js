@@ -37,16 +37,16 @@ async function main() {
   const fix = (code, value, extra) => ({ code, discountType: 'fixed', discountValue: value, ...extra });
   const list = [
     // --- Toàn shop
-    pct('CHAOBAN5', 5, 300000, { description: 'Chào bạn mới: giảm 5% tối đa 300K', perCustomerLimit: 1 }),
+    pct('CHAOBAN5', 5, 300000, { description: 'Chào bạn mới: giảm 5% tối đa 300K cho đơn hàng đầu tiên', perCustomerLimit: 1, firstOrderOnly: true }), // KAN-42
     fix('GIAM100K', 100000, { description: 'Giảm 100K cho đơn từ 2 triệu', minOrderValue: 2000000, perCustomerLimit: 3 }),
     fix('GIAM300K', 300000, { description: 'Giảm 300K cho đơn từ 10 triệu', minOrderValue: 10000000 }),
     fix('GIAM1TR', 1000000, { description: 'Giảm 1 triệu cho đơn từ 40 triệu', minOrderValue: 40000000 }),
     pct('SALE8', 8, 800000, { description: 'Giảm 8% tối đa 800K, đơn từ 15 triệu', minOrderValue: 15000000, perCustomerLimit: 2 }),
-    pct('CUOITUAN3', 3, 500000, { description: 'Cuối tuần giảm 3% tối đa 500K', perCustomerLimit: 0 }),
+    pct('CUOITUAN3', 3, 500000, { description: 'Cuối tuần giảm 3% tối đa 500K (chỉ Thứ 7, Chủ nhật)', perCustomerLimit: 0, weekdays: [6, 0] }), // KAN-41
     // --- Theo danh mục
     phones.length && pct('DIENTHOAI7', 7, 1500000, { description: 'Điện thoại giảm 7% tối đa 1,5 triệu', categoryIds: phones, minOrderValue: 5000000 }),
     laptops.length && fix('LAPTOP500', 500000, { description: 'Laptop giảm 500K, đơn từ 15 triệu', categoryIds: laptops, minOrderValue: 15000000 }),
-    laptops.length && pct('SINHVIEN6', 6, 1200000, { description: 'Laptop cho sinh viên: giảm 6% tối đa 1,2 triệu', categoryIds: laptops, perCustomerLimit: 1 }),
+    laptops.length && pct('SINHVIEN6', 6, 1200000, { description: 'Ưu đãi laptop: giảm 6% tối đa 1,2 triệu, áp dụng cho mọi khách hàng', categoryIds: laptops, perCustomerLimit: 1 }), // KAN-42: chưa có xác thực sinh viên -> sửa mô tả
     tablets.length && pct('TABLET10', 10, 1000000, { description: 'Máy tính bảng giảm 10% tối đa 1 triệu', categoryIds: tablets }),
     watches.length && fix('DONGHO400', 400000, { description: 'Đồng hồ thông minh giảm 400K', categoryIds: watches, minOrderValue: 5000000 }),
     accessories.length && pct('PHUKIEN15', 15, 200000, { description: 'Phụ kiện giảm 15% tối đa 200K', categoryIds: accessories, perCustomerLimit: 0 }),

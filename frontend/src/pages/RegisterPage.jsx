@@ -4,7 +4,7 @@ import { Container, Form, Button, Alert, InputGroup, ButtonGroup, Card } from 'r
 import { useAuth } from '../store/AuthContext';
 import { authService } from '../services/authService';
 import PasswordStrengthMeter from '../components/PasswordStrengthMeter';
-import { MAX_ADDRESSES, validateName, validatePhone, validatePassword } from '../utils/customerValidation';
+import { MAX_ADDRESSES, validateName, validatePhone, validatePassword, validateEmail } from '../utils/customerValidation';
 import LocationFields from '../components/LocationFields';
 
 const STEP_EMAIL = 1;
@@ -40,6 +40,7 @@ export default function RegisterPage() {
   const [step, setStep] = useState(STEP_EMAIL);
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
+  const [stepError, setStepError] = useState(''); // lỗi ô email / mã OTP (tiếng Việt), KAN-39
   const [devOtpHint, setDevOtpHint] = useState('');
   const [form, setForm] = useState({
     displayName: '',
@@ -75,6 +76,10 @@ export default function RegisterPage() {
   const handleRequestOtp = async (e) => {
     e.preventDefault();
     setError('');
+    // SỬA LỖI (KAN-39 / TS_084): kiểm tra email bằng tiếng Việt trước khi gửi mã (form đặt noValidate)
+    const emailError = validateEmail(email);
+    setStepError(emailError || '');
+    if (emailError) return;
     setLoading(true);
     try {
       const res = await authService.requestRegisterOtp(email);
@@ -90,6 +95,9 @@ export default function RegisterPage() {
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
     setError('');
+    const otpError = /^\d{6}$/.test(otp) ? '' : 'Vui lòng nhập mã OTP gồm 6 chữ số'; // KAN-39
+    setStepError(otpError);
+    if (otpError) return;
     setLoading(true);
     try {
       await authService.verifyRegisterOtp(email, otp);
@@ -154,16 +162,18 @@ export default function RegisterPage() {
       )}
 
       {step === STEP_EMAIL && (
-        <Form onSubmit={handleRequestOtp} className="d-flex flex-column gap-3">
+        <Form noValidate onSubmit={handleRequestOtp} className="d-flex flex-column gap-3">
           <Form.Group>
             <Form.Label className="small fw-medium">Email</Form.Label>
             <Form.Control
               type="email"
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              isInvalid={!!stepError}
+              onChange={(e) => { setEmail(e.target.value); setStepError(''); }}
               placeholder="you@example.com"
             />
+            <Form.Control.Feedback type="invalid">{stepError}</Form.Control.Feedback>
             <Form.Text className="text-muted">
               Chúng tôi sẽ gửi mã xác thực (OTP) gồm 6 chữ số tới email này để xác nhận đây là email hợp lệ.
             </Form.Text>
@@ -175,7 +185,7 @@ export default function RegisterPage() {
       )}
 
       {step === STEP_OTP && (
-        <Form onSubmit={handleVerifyOtp} className="d-flex flex-column gap-3">
+        <Form noValidate onSubmit={handleVerifyOtp} className="d-flex flex-column gap-3">
           <p className="small text-muted mb-0">
             Nhập mã OTP gồm 6 chữ số đã gửi tới <strong>{email}</strong>
           </p>
@@ -190,11 +200,13 @@ export default function RegisterPage() {
             required
             maxLength={6}
             value={otp}
-            onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+            isInvalid={!!stepError}
+            onChange={(e) => { setOtp(e.target.value.replace(/\D/g, '')); setStepError(''); }}
             placeholder="Nhập mã OTP 6 số"
             className="text-center fs-5"
             style={{ letterSpacing: '0.3em' }}
           />
+          {stepError && <div className="invalid-feedback d-block text-center">{stepError}</div>}
           <Button type="submit" variant="primary" disabled={loading} className="w-100 fw-medium py-2">
             {loading ? 'Đang xác thực...' : 'Xác thực'}
           </Button>

@@ -10,6 +10,7 @@ import { paymentService } from '../services/paymentService';
 import api from '../services/api';
 import LocationFields from '../components/LocationFields';
 import VatBreakdown from '../components/VatBreakdown';
+import { pickDefaultStore, getCartStore } from '../utils/storePick'; // chọn sẵn chi nhánh (KAN-34)
 import { orderVat } from '../utils/vat';
 import CheckoutSteps from '../components/CheckoutSteps';
 import VoucherSuggestions from '../components/VoucherSuggestions';
@@ -31,6 +32,7 @@ export default function CheckoutPage() {
 
   const [stores, setStores] = useState([]); // chi nhánh + đủ hàng hay không
   const [selectedStoreId, setSelectedStoreId] = useState('');
+  const [storeTouched, setStoreTouched] = useState(false); // khách đã tự đổi chi nhánh ở trang này chưa (KAN-34)
 
   const savedAddresses = user?.addresses || []; // sổ địa chỉ của khách
   const defaultAddress = savedAddresses.find((a) => a.isDefault) || savedAddresses[0]; // địa chỉ mặc định (không có thì địa chỉ đầu)
@@ -95,10 +97,15 @@ export default function CheckoutPage() {
       .getStores()
       .then((data) => {
         setStores(data);
-        setSelectedStoreId((cur) => (data.some((s) => s._id === cur && s.enough) ? cur : data[0]?._id || '')); // giữ chi nhánh đang chọn nếu vẫn đủ hàng, không thì chọn chi nhánh đầu (đủ hàng)
       })
       .catch(() => setStores([]));
   }, [cartKey]);
+  // SỬA LỖI (KAN-34 / TS_079): trước đây luôn chọn data[0] (chi nhánh đủ hàng đầu tiên theo tên -> Cầu Giấy - Hà Nội).
+  // Nay ưu tiên: chi nhánh khách tự chọn ở trang này > chi nhánh đã chọn khi thêm vào giỏ > cùng tỉnh với địa chỉ nhận > đủ hàng đầu tiên.
+  useEffect(() => {
+    if (!stores.length) return;
+    setSelectedStoreId((cur) => pickDefaultStore(stores, { current: storeTouched ? cur : '', cartStoreId: getCartStore(), city: address.city }));
+  }, [stores, address.city, storeTouched]);
   const selectedStore = stores.find((s) => s._id === selectedStoreId);
 
   // Tính phí ship GIỐNG HỆT logic backend (orderController.js/createOrder) - trước đây trang này
@@ -152,7 +159,7 @@ export default function CheckoutPage() {
   useEffect(() => {
     if (!cartKey || user?.role !== 'customer') return undefined;
     let alive = true;
-    const t = setTimeout(() => voucherService.suggest(selectedStoreId).then((d) => { // chờ 300ms (đổi chi nhánh liên tục chỉ gọi 1 lần)
+    const t = setTimeout(() => voucherService.suggest(selectedStoreId, deliveryMethod).then((d) => { // chờ 300ms (đổi chi nhánh liên tục chỉ gọi 1 lần)
       if (!alive) return;
       setOffers(d);
       const best = d.eligible[0]; // mã có lợi nhất
@@ -163,7 +170,7 @@ export default function CheckoutPage() {
     }).catch(() => alive && setOffers(null)), 300);
     return () => { alive = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cartKey, selectedStoreId, user?.role]);
+  }, [cartKey, selectedStoreId, deliveryMethod, user?.role]);
   const pickOffer = (code) => {
     setManualVoucher(true);
     setVoucherCode(code); setAppliedCode(code);
@@ -173,16 +180,15 @@ export default function CheckoutPage() {
   const handleVoucherCodeChange = (value) => {
     setManualVoucher(true);
     setVoucherCode(value);
-    // Sửa / xóa mã đang áp dụng thì bỏ luôn phần giảm của mã cũ
-    if (appliedCode && value.trim().toUpperCase() !== appliedCode) setAppliedCode(''); // sửa mã -> bỏ mã cũ
+    // SỬA LỖI (KAN-32 / KAN-33): chỉ gõ / xóa chữ trong ô thì CHƯA đổi mã đang áp dụng - trước đây xóa ô hoặc gõ mã
+    // khác là mã hợp lệ bị gỡ âm thầm, tổng tiền tăng lên. Mã chỉ đổi khi bấm "Áp dụng" thành công hoặc bấm "Bỏ mã".
     if (voucherMsg) setVoucherMsg('');
   };
 
   const applyVoucher = async () => {
     const code = voucherCode.trim().toUpperCase();
-    if (!code) {
-      setAppliedCode('');
-      setVoucherMsg('');
+    if (!code) { // UC09 luồng ngoại lệ 1a: chưa nhập mã -> báo, giữ nguyên mã đang áp dụng
+      setVoucherMsg('Vui lòng nhập mã giảm giá');
       return;
     }
     try {
@@ -191,9 +197,17 @@ export default function CheckoutPage() {
       setAppliedCode(code);
       setVoucherMsg(`Áp dụng mã thành công: giảm ${formatVND(q.voucherDiscount)}`);
     } catch (err) {
-      setAppliedCode('');
-      setVoucherMsg(err.response?.data?.message || 'Mã không hợp lệ');
+      // Mã mới không hợp lệ -> chỉ báo lỗi, GIỮ mã cũ đang áp dụng và tổng tiền cũ
+      const reason = err.response?.data?.message || 'Mã không hợp lệ';
+      setVoucherMsg(appliedCode ? `${reason}. Vẫn giữ mã ${appliedCode} đang áp dụng.` : reason);
     }
+  };
+
+  const removeVoucher = () => { // bỏ mã đang áp dụng (nút "Bỏ mã")
+    setManualVoucher(true);
+    setAppliedCode('');
+    setVoucherCode('');
+    setVoucherMsg('Đã bỏ mã giảm giá');
   };
 
   const handlePlaceOrder = async () => {
@@ -272,7 +286,7 @@ export default function CheckoutPage() {
           <h2 className="fw-medium mb-3 fs-6">Chọn cửa hàng xử lý đơn hàng</h2>
           <Form.Select
             value={selectedStoreId}
-            onChange={(e) => setSelectedStoreId(e.target.value)}
+            onChange={(e) => { setStoreTouched(true); setSelectedStoreId(e.target.value); }}
             className="mb-4"
           >
             {stores.map((s) => (
@@ -529,7 +543,10 @@ export default function CheckoutPage() {
               ))}
               {voucherDiscount > 0 && (
                 <div className="d-flex justify-content-between text-success">
-                  <span>Mã giảm giá {appliedCode}</span>
+                  <span>
+                    Mã giảm giá {appliedCode}{' '}
+                    <Button variant="link" size="sm" className="p-0 align-baseline small" onClick={removeVoucher}>Bỏ mã</Button>
+                  </span>
                   <span>-{formatVND(voucherDiscount)}</span>
                 </div>
               )}

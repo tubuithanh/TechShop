@@ -4,6 +4,7 @@ import { Container, Row, Col, Card, Button, Spinner, Badge } from 'react-bootstr
 import { Lightning } from 'react-bootstrap-icons';
 import api from '../services/api';
 import { promotionService } from '../services/promotionService';
+import { discountText, ruleTexts } from '../utils/voucherText'; // mô tả mã (gồm mã giảm phí ship, ngày áp dụng, đơn đầu tiên)
 
 function formatVND(value) {
   return (value || 0).toLocaleString('vi-VN') + 'đ';
@@ -22,6 +23,7 @@ function conditions(item) {
   }
   if (item.storeIds?.length) parts.push(`Chỉ tại ${names(item.storeIds).join(', ')}`);
   if (item.tierNames?.length) parts.push(`Thành viên hạng ${item.tierNames.join(', ')}`);
+  parts.push(...ruleTexts(item)); // "Chỉ áp dụng vào Thứ 7, Chủ nhật", "Chỉ áp dụng cho đơn hàng đầu tiên"
   return parts;
 }
 
@@ -107,9 +109,7 @@ export default function PromotionsPage() {
                           <div className="fw-bold text-primary fs-5">{v.code}</div>
                           <div className="small">{v.description}</div>
                           <div className="text-muted mt-1" style={{ fontSize: '0.75rem' }}>
-                            {v.discountType === 'percent'
-                              ? `Giảm ${v.discountValue}%${v.maxDiscountAmount ? ` (tối đa ${formatVND(v.maxDiscountAmount)})` : ''}`
-                              : `Giảm ${formatVND(v.discountValue)}`}
+                            {discountText(v)}
                             {v.minOrderValue > 0 && ` — Đơn tối thiểu ${formatVND(v.minOrderValue)}`}
                           </div>
                           {conditions(v).map((c) => (

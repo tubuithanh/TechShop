@@ -2,6 +2,8 @@ require('./setup');
 const request = require('supertest');
 const app = require('../app');
 const User = require('../models/User');
+const Admin = require('../models/Admin');
+const Otp = require('../models/Otp');
 const Order = require('../models/Order');
 const { generateAccessToken } = require('../utils/generateTokens');
 const { clearMailConfigCache } = require('../utils/mailer');
@@ -67,6 +69,21 @@ describe('Email của tài khoản Zalo (để trống, thêm sau bằng mã xá
     const done = await auth(request(app).post('/api/auth/email/verify'), token).send({ email: 'moi@example.com', code: ok.body.devOtpPreview });
     expect(done.body.user.email).toBe('moi@example.com');
     expect((await request(app).post('/api/auth/login').send({ email: 'moi@example.com', password: 'matkhau123' })).statusCode).toBe(200);
+  });
+
+  test('TS_052 (KAN-30): Không cho khách đổi email sang email của tài khoản nhân viên/admin (409, không tạo OTP)', async () => {
+    const reg = await registerUser({ email: 'khach052@example.com', password: 'matkhau123' });
+    const token = reg.body.accessToken;
+    await registerUser({ email: 'khackhac052@example.com' });
+    await Admin.create({ name: 'Quan tri', email: 'admin052@example.com', password: 'abc12345', role: 'admin' });
+    const send = (email) => auth(request(app).post('/api/auth/email/request-otp'), token).send({ email, currentPassword: 'matkhau123' });
+
+    expect((await send('khackhac052@example.com')).statusCode).toBe(409); // email của khách khác
+    const admin = await send('Admin052@Example.com'); // email của admin (viết hoa vẫn bị chặn)
+    expect(admin.statusCode).toBe(409);
+    expect(admin.body.message).toBe('Email này đã được dùng cho tài khoản khác');
+    expect(await Otp.countDocuments({ purpose: 'change_email' })).toBe(0); // không tạo mã OTP
+    expect((await send('moi052@example.com')).statusCode).toBe(200); // email chưa ai dùng vẫn đổi được
   });
 
   test('TC-108: Không gửi email thông báo đơn hàng cho tài khoản Zalo chưa có email (khách có email vẫn nhận)', async () => {

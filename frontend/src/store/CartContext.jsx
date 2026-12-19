@@ -2,6 +2,7 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { cartService } from '../services/cartService'; // gọi API /api/cart
 import { useAuth } from './AuthContext';
+import { setCartStore } from '../utils/storePick'; // nhớ chi nhánh đã chọn khi thêm vào giỏ (KAN-34)
 
 const CartContext = createContext(null); // kênh chia sẻ giỏ hàng
 
@@ -39,6 +40,8 @@ export function CartProvider({ children }) {
   const addToCart = async (productId, variantId, quantity = 1, storeId = null) => { // lỗi (hết hàng) -> ném ra cho trang hiển thị
     const data = await cartService.addItem({ productId, variantId, quantity, storeId }); // API trả giỏ mới
     setCart(data);
+    // SỬA LỖI (KAN-34): nhớ chi nhánh khách chọn ở trang sản phẩm để trang Thanh toán chọn sẵn đúng chi nhánh
+    setCartStore(storeId);
   };
 
   const updateQuantity = async (itemId, quantity) => {

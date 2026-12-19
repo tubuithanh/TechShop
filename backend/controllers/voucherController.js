@@ -11,6 +11,8 @@ const Cart = require('../models/Cart');
 const Product = require('../models/Product');
 const { customerTier, voucherScope, parseScopeLists, activePromotions, applyPromotions } = require('../utils/promotions');
 const { getLoyaltyConfig } = require('../utils/loyalty'); // danh sách hạng thành viên
+const Setting = require('../models/Setting'); // phí ship (ước tính cho mã giảm phí vận chuyển)
+const { extraRulesError, shippingDiscount, parseWeekdays, SHIPPING_ZERO_ERROR } = require('../utils/voucherRules'); // KAN-40/41/42
 
 // @route GET /api/vouchers/active - danh sách voucher công khai đang áp dụng (mục 1.1.9)
 const getActiveVouchers = asyncHandler(async (req, res) => {
@@ -21,7 +23,7 @@ const getActiveVouchers = asyncHandler(async (req, res) => {
     startDate: { $lte: now },
     endDate: { $gte: now },
     $or: [{ usageLimit: 0 }, { $expr: { $lt: ['$usedCount', '$usageLimit'] } }] // còn lượt
-  }).select('code description discountType discountValue maxDiscountAmount minOrderValue endDate categoryIds productIds storeIds tierKeys').populate('categoryIds storeIds', 'name').populate('productIds', 'title slug').lean();
+  }).select('code description discountType discountValue maxDiscountAmount minOrderValue endDate categoryIds productIds storeIds tierKeys weekdays firstOrderOnly').populate('categoryIds storeIds', 'name').populate('productIds', 'title slug').lean();
   const config = await getLoyaltyConfig();
   const tierName = Object.fromEntries(config.tiers.map((t) => [t.key, t.name])); // khóa hạng -> tên hạng
   vouchers.forEach((v) => { v.tierNames = (v.tierKeys || []).map((k) => tierName[k] || k); }); // thêm tên hạng để hiển thị
@@ -67,7 +69,7 @@ const validateVoucher = asyncHandler(async (req, res) => {
     return res.status(400).json({ message: 'Giỏ hàng không có sản phẩm thuộc phạm vi áp dụng của mã này' });
   }
   if (afterPromo < voucher.minOrderValue) {
-    return res.status(400).json({ message: `Đơn hàng tối thiểu ${voucher.minOrderValue.toLocaleString()}đ để áp dụng mã này` });
+    return res.status(400).json({ message: `Đơn hàng tối thiểu ${voucher.minOrderValue.toLocaleString('vi-VN')}đ để áp dụng mã này` });
   }
   if (voucher.perCustomerLimit > 0) { // giới hạn lượt mỗi khách
     const usedByCustomer = await Order.countDocuments({
@@ -79,9 +81,19 @@ const validateVoucher = asyncHandler(async (req, res) => {
       return res.status(400).json({ message: 'Bạn đã sử dụng hết lượt cho mã giảm giá này' });
     }
   }
+  // SỬA LỖI (KAN-41 / KAN-42): ngày áp dụng trong tuần, mã chỉ cho đơn hàng đầu tiên
+  const ruleError = await extraRulesError(voucher, req.account._id);
+  if (ruleError) return res.status(400).json({ message: ruleError });
+  let shippingFee = 0; // phí ship ước tính (chỉ cần cho mã giảm phí vận chuyển)
+  if (voucher.discountType === 'shipping') { // SỬA LỖI (KAN-40): chỉ giảm vào phí ship, tối đa bằng phí ship
+    const settings = await Setting.findOne({}).lean();
+    const threshold = settings?.freeShippingThreshold ?? 0;
+    shippingFee = req.body.deliveryMethod === 'store_pickup' || (threshold > 0 && afterPromo >= threshold) ? 0 : (settings?.defaultShippingFee ?? 30000);
+    if (shippingFee <= 0) return res.status(400).json({ message: SHIPPING_ZERO_ERROR });
+  }
   const maxDiscount = typeof voucher.maxDiscountAmount === 'number' ? voucher.maxDiscountAmount : Infinity;
   // Số tiền giảm DỰ KIẾN (chưa tính phí ship; số chính xác do placeOrder tính lúc đặt)
-  const discountAmount =
+  const discountAmount = voucher.discountType === 'shipping' ? shippingDiscount(voucher, shippingFee) :
     voucher.discountType === 'percent'
       ? Math.round(Math.min((base * voucher.discountValue) / 100, maxDiscount))
       : Math.min(voucher.discountValue, base); // không giảm quá tiền hàng
@@ -96,7 +108,8 @@ const suggestForCart = asyncHandler(async (req, res) => {
   const cart = await Cart.findOne({ userId: req.account._id }).lean();
   const items = (cart?.items || []).map((i) => ({ productId: String(i.productId), variantId: String(i.variantId), quantity: i.quantity }));
   const storeId = require('mongoose').isValidObjectId(req.query.storeId) ? req.query.storeId : undefined; // storeId sai định dạng -> bỏ qua
-  res.json({ data: await suggestVouchers({ userId: req.account._id, storeId, items }) });
+  const deliveryMethod = req.query.deliveryMethod === 'store_pickup' ? 'store_pickup' : 'home_delivery'; // để tính mã giảm phí ship (KAN-40)
+  res.json({ data: await suggestVouchers({ userId: req.account._id, storeId, items, deliveryMethod }) });
 });
 
 // @route GET /api/vouchers/mine - VÍ VOUCHER cá nhân hóa của khách (trang Tài khoản -> Mã giảm giá của tôi):
@@ -126,6 +139,7 @@ const myVouchers = asyncHandler(async (req, res) => {
     if (left !== null && left <= 0) continue; // hết lượt của khách -> không hiện
     const item = { // dữ liệu hiển thị
       code: v.code, description: v.description, discountType: v.discountType, discountValue: v.discountValue, maxDiscountAmount: v.maxDiscountAmount,
+      weekdays: v.weekdays || [], firstOrderOnly: !!v.firstOrderOnly,
       minOrderValue: v.minOrderValue, startDate: v.startDate, endDate: v.endDate, myUsesLeft: left,
       remaining: v.usageLimit > 0 ? v.usageLimit - v.usedCount : null,
       categories: (v.categoryIds || []).map((c) => ({ _id: c._id, name: c.name })),
@@ -144,7 +158,7 @@ const myVouchers = asyncHandler(async (req, res) => {
     else out.ready.push(item); // dùng được ngay
   }
   // Giá trị ước lượng để sắp xếp: mã tiền mặt = số tiền; mã % = trần giảm (không có trần thì ước theo đơn 100.000đ × %)
-  const value = (v) => (v.discountType === 'fixed' ? v.discountValue : v.maxDiscountAmount || v.discountValue * 100000);
+  const value = (v) => (v.discountType !== 'percent' ? v.discountValue : v.maxDiscountAmount || v.discountValue * 100000);
   out.ready.sort((a, b) => value(b) - value(a)); // có lợi nhất trước
   out.expiring.sort((a, b) => new Date(a.endDate) - new Date(b.endDate)); // sắp hết hạn trước
   out.upcoming.sort((a, b) => new Date(a.startDate) - new Date(b.startDate)); // sắp bắt đầu trước
@@ -179,7 +193,7 @@ async function parseVoucher(body, current = null) {
   if (!/^[A-Z0-9_-]{3,30}$/.test(code)) return { error: 'Mã gồm 3 - 30 ký tự: chữ không dấu, số, "-" hoặc "_"' };
   data.code = code;
   data.description = String(merged.description ?? '').trim().slice(0, 300); // mô tả tối đa 300 ký tự
-  if (!['percent', 'fixed'].includes(merged.discountType)) return { error: 'Loại giảm giá không hợp lệ' }; // % hoặc số tiền
+  if (!['percent', 'fixed', 'shipping'].includes(merged.discountType)) return { error: 'Loại giảm giá không hợp lệ' }; // % / số tiền / phí vận chuyển
   data.discountType = merged.discountType;
   const value = num(merged.discountValue);
   if (!Number.isInteger(value) || value <= 0) return { error: 'Mức giảm phải là số nguyên lớn hơn 0' };
@@ -207,6 +221,12 @@ async function parseVoucher(body, current = null) {
   if (end <= start) return { error: 'Ngày kết thúc phải sau ngày bắt đầu' };
   data.startDate = start;
   data.endDate = end;
+  // Ngày áp dụng trong tuần + chỉ cho đơn đầu tiên (KAN-41 / KAN-42)
+  const weekdays = parseWeekdays(merged.weekdays);
+  if (weekdays.error) return { error: weekdays.error };
+  data.weekdays = weekdays.data;
+  if (merged.firstOrderOnly !== undefined && typeof merged.firstOrderOnly !== 'boolean') return { error: 'Tùy chọn "chỉ cho đơn đầu tiên" không hợp lệ' };
+  data.firstOrderOnly = merged.firstOrderOnly === true;
   if (merged.isActive !== undefined && typeof merged.isActive !== 'boolean') return { error: 'Trạng thái không hợp lệ' };
   data.isActive = merged.isActive !== false; // mặc định bật
   const lists = parseScopeLists(merged, ['categoryIds', 'productIds', 'storeIds']); // phạm vi áp dụng

@@ -19,6 +19,7 @@ import InstallmentCalculator from '../components/InstallmentCalculator';
 import ProductQnA from '../components/ProductQnA';
 import { groupSpecs } from '../utils/specs';
 import { sizedImage } from '../utils/imageUrl';
+import usePageTitle from '../hooks/usePageTitle'; // tiêu đề tab theo trang (KAN-37)
 
 function formatVND(value) {
   return value?.toLocaleString('vi-VN') + 'đ';
@@ -47,6 +48,7 @@ export default function ProductDetailPage() {
   const [buying, setBuying] = useState(false);
 
   const [product, setProduct] = useState(null);
+  usePageTitle(product?.title); // tiêu đề tab = tên sản phẩm (KAN-37)
   const [activeImage, setActiveImage] = useState(0);
   const [related, setRelated] = useState([]);
   const [reviews, setReviews] = useState([]);

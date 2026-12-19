@@ -11,8 +11,20 @@ function toInt(value, min, max) {
   return Math.min(max, Math.max(min, n)); // ép vào khoảng [min, max]
 }
 
+// limit không hợp lệ (âm, 0, "abc", object...) -> null để API dùng giá trị mặc định riêng
+// (KAN-29 / TS_022: trước đây ?limit=-5 bị ép thành 1 nên chỉ trả 1 sản phẩm)
+function toLimit(value) {
+  const n = Math.floor(Number(Array.isArray(value) ? value[0] : value));
+  if (!Number.isFinite(n) || n < 1) return null;
+  return Math.min(MAX_LIMIT, n); // quá lớn -> giới hạn MAX_LIMIT
+}
+
 module.exports = function paginationGuard(req, res, next) {
-  if (req.query.limit !== undefined) req.query.limit = String(toInt(req.query.limit, 1, MAX_LIMIT)); // có limit -> chuẩn hóa
+  if (req.query.limit !== undefined) {
+    const limit = toLimit(req.query.limit);
+    if (limit === null) delete req.query.limit; // bỏ đi -> controller dùng mặc định (vd. sản phẩm: 12)
+    else req.query.limit = String(limit);
+  }
   if (req.query.page !== undefined) req.query.page = String(toInt(req.query.page, 1, MAX_PAGE)); // có page -> chuẩn hóa
   next(); // chuyển sang middleware tiếp theo
 };

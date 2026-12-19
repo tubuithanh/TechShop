@@ -235,8 +235,22 @@ const SYSTEM_FIELDS = ['_id', 'slug', 'soldCount', 'ratingAverage', 'ratingCount
 const editableFields = (body) => Object.fromEntries(Object.entries(body || {}).filter(([k]) => !SYSTEM_FIELDS.includes(k)));
 const validVat = v => typeof v === 'number' && Number.isFinite(v) && v>=0 && v<=100 && Math.abs(v*100-Math.round(v*100))<1e-8;
 
+// SỬA LỖI (KAN-36 / TS_081): 2 sản phẩm khác nhau cùng tên "Sạc dự phòng 20000mAh" khiến khách không phân biệt được
+// khi tìm kiếm / so sánh -> tên sản phẩm phải là duy nhất (không phân biệt hoa thường, khoảng trắng thừa)
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const duplicateTitleMessage = (title) => `Đã có sản phẩm tên "${title}", vui lòng đặt tên khác (VD: thêm thương hiệu hoặc model) để khách phân biệt`;
+async function duplicateTitle(title, excludeId) {
+  const name = typeof title === 'string' ? title.trim().replace(/\s+/g, ' ') : '';
+  if (!name) return null; // thiếu tên -> để kiểm tra bắt buộc báo lỗi như cũ
+  const pattern = new RegExp(`^\\s*${name.split(' ').map(escapeRegex).join('\\s+')}\\s*$`, 'i');
+  const hit = await Product.findOne({ title: pattern, ...(excludeId ? { _id: { $ne: excludeId } } : {}) }).select('title');
+  return hit ? duplicateTitleMessage(hit.title) : null;
+}
+
 const createProduct = asyncHandler(async (req, res) => {
   const body = req.body;
+  const dup = await duplicateTitle(body?.title);
+  if (dup) return res.status(409).json({ message: dup });
   if (body.vatRate !== undefined && !validVat(body.vatRate)) return res.status(400).json({ message: 'VAT phải từ 0–100%, tối đa 2 chữ số thập phân' });
   if (body.vatRate === undefined) body.vatRate = (await require('../models/Setting').findOne())?.vatRate ?? 10;
   const slug = makeSlug(body.title) + '-' + Date.now().toString().slice(-5);
@@ -248,6 +262,10 @@ const updateProduct = asyncHandler(async (req, res) => {
   if (req.body.vatRate !== undefined && !validVat(req.body.vatRate)) return res.status(400).json({ message: 'VAT phải từ 0–100%, tối đa 2 chữ số thập phân' });
   const product = await Product.findById(req.params.id);
   if (!product) return res.status(404).json({ message: 'Không tìm thấy sản phẩm' });
+  if (req.body.title !== undefined) {
+    const dup = await duplicateTitle(req.body.title, product._id); // KAN-36: đổi tên trùng sản phẩm khác
+    if (dup) return res.status(409).json({ message: dup });
+  }
 
   // Phiên bản bị xóa khỏi danh sách: chỉ cho xóa khi không còn hàng ở bất kỳ cửa hàng nào - nếu không,
   // tồn kho đó "mồ côi" (trỏ tới phiên bản không còn tồn tại). Muốn ngừng bán thì tắt isActive.
