@@ -6,7 +6,7 @@ import { ArrowLeftRight, Heart, HeartFill, StarFill, Check2 } from 'react-bootst
 import ProductImage from './ProductImage';
 import { useAuth } from '../store/AuthContext';
 import { userService } from '../services/userService';
-import { COMPARE_KEY, toggleCompare, useLocalList } from '../utils/localLists';
+import { COMPARE_KEY, toggleCompare, compareMismatchMessage, useLocalList } from '../utils/localLists';
 
 function formatVND(value) {
   return value?.toLocaleString('vi-VN') + 'đ';
@@ -53,6 +53,7 @@ export default function ProductCard({ product, storeId = '' }) {
     stop(e);
     const r = toggleCompare(product);
     if (r.full) flash('Chỉ so sánh tối đa 4 sản phẩm');
+    if (r.mismatch) flash(compareMismatchMessage(r));
   };
 
   const handleWish = async (e) => {

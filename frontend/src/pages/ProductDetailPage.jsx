@@ -4,7 +4,7 @@ import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Container, Row, Col, Breadcrumb, Badge, Button, Form, Nav, Table, Spinner, Alert, InputGroup, Modal } from 'react-bootstrap';
 import { GiftFill, Truck, ShieldCheck, ArrowRepeat, ArrowLeftRight, Check2, StarFill, CartPlus, LightningChargeFill } from 'react-bootstrap-icons';
 import RecentlyViewed from '../components/RecentlyViewed';
-import { addRecentlyViewed, COMPARE_KEY, toggleCompare, useLocalList } from '../utils/localLists';
+import { addRecentlyViewed, COMPARE_KEY, toggleCompare, compareMismatchMessage, useLocalList } from '../utils/localLists';
 import { flyToCart } from '../utils/flyToCart';
 import { productService } from '../services/productService';
 import { userService } from '../services/userService';
@@ -244,6 +244,7 @@ export default function ProductDetailPage() {
   const handleCompare = () => {
     const r = toggleCompare(product);
     if (r.full) setMessage('Chỉ so sánh tối đa 4 sản phẩm - hãy bỏ bớt ở thanh so sánh bên dưới');
+    if (r.mismatch) setMessage(compareMismatchMessage(r));
   };
 
   // 4 thông số nổi bật đầu tiên (theo mẫu thông số của danh mục) hiện ngay dưới giá

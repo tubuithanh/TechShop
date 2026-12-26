@@ -106,6 +106,13 @@ describe('Toàn vẹn dữ liệu sản phẩm và tồn kho', () => {
     const ok = await compare([a, b, hidden].map((p) => String(p._id)));
     expect(ok.statusCode).toBe(200);
     expect(ok.body.data.map((p) => p.title).sort()).toEqual(['a', 'b']);
+
+    // KAN-58: máy tính bảng với balo (khác danh mục) -> từ chối, không trả bảng so sánh
+    const bags = await Category.create({ name: 'Balo', slug: 'balo-kan58' });
+    const bag = await Product.create({ title: 'Balo laptop', slug: 'balo-laptop-kan58', categoryId: bags._id, price: 1, variants: [{ color: 'Đen', price: 500 }] });
+    const mixed = await compare([String(a._id), String(bag._id)]);
+    expect(mixed.statusCode).toBe(400);
+    expect(mixed.body.message).toBe('Chỉ có thể so sánh các sản phẩm cùng danh mục');
   });
 });
 

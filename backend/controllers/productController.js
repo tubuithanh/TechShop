@@ -246,6 +246,9 @@ const compareProducts = asyncHandler(async (req, res) => {
     'categoryId',
     'name slug specTemplate'
   );
+  // KAN-58: chỉ so sánh sản phẩm cùng danh mục (VD máy tính bảng với balo cho bảng thông số vô nghĩa)
+  const categories = new Set(products.map((p) => String(p.categoryId?._id || p.categoryId || '')));
+  if (categories.size > 1) return res.status(400).json({ message: 'Chỉ có thể so sánh các sản phẩm cùng danh mục' });
   res.json({ data: products });
 });
 

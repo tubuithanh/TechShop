@@ -65,6 +65,8 @@ export function addRecentlyViewed(product) {
 // ----- So sánh (tối đa 4) -----
 export const COMPARE_KEY = 'techshop.compare';
 export const COMPARE_MAX = 4;
+// Mã + tên danh mục của sản phẩm (API trả categoryId đã populate {_id, name} hoặc chỉ mã)
+export const categoryOf = (p) => ({ id: String(p?.categoryId?._id || p?.categoryId || p?.categoryKey || ''), name: p?.categoryId?.name || p?.categoryName || '' });
 export function toggleCompare(product) {
   const list = read(COMPARE_KEY);
   if (list.some((p) => p._id === product._id)) {
@@ -72,9 +74,14 @@ export function toggleCompare(product) {
     return { added: false };
   }
   if (list.length >= COMPARE_MAX) return { added: false, full: true };
-  write(COMPARE_KEY, [...list, summarize(product)]);
+  // KAN-58: chỉ so sánh sản phẩm cùng danh mục với sản phẩm đã có trong danh sách
+  const first = list.find((p) => p.categoryKey);
+  const cat = categoryOf(product);
+  if (first && cat.id && first.categoryKey !== cat.id) return { added: false, mismatch: true, categoryName: first.categoryName };
+  write(COMPARE_KEY, [...list, { ...summarize(product), categoryKey: cat.id, categoryName: cat.name }]);
   return { added: true };
 }
+export const compareMismatchMessage = (r) => `Chỉ có thể so sánh các sản phẩm cùng danh mục${r.categoryName ? ` (${r.categoryName})` : ''}. Hãy bỏ các sản phẩm đang chọn ở thanh so sánh trước.`;
 export const removeCompare = (id) => write(COMPARE_KEY, read(COMPARE_KEY).filter((p) => p._id !== id));
 export const clearCompare = () => write(COMPARE_KEY, []);
 export const getCompare = () => read(COMPARE_KEY);
