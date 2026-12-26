@@ -6,11 +6,15 @@ import { chatService, chatStatus, clearChatToken, createChatSocket, getChatToken
 import ChatMessages from './ChatMessages';
 import ChatComposer from './ChatComposer';
 import ChatRating from './ChatRating';
+import useFloatAvoid, { yieldStyle } from '../hooks/useFloatAvoid'; // KAN-53, KAN-54
 
 export default function ChatWidget() {
   const { user, loading: authLoading } = useAuth();
   const visible = !authLoading && (!user || user.role === 'customer');
   const [open, setOpen] = useState(false);
+  // KAN-53 / KAN-54: nút chat nổi tạm ẩn khi đè lên nút "Thêm vào giỏ" / "Đặt hàng" (gắn data-float-avoid)
+  const fabRef = useRef(null);
+  const fabYield = useFloatAvoid(fabRef, { enabled: visible && !open });
   const [conversation, setConversation] = useState(null);
   const [messages, setMessages] = useState([]);
   const [form, setForm] = useState({ name: '', email: '', phone: '', gender: '', content: '' });
@@ -139,7 +143,7 @@ export default function ChatWidget() {
   };
 
   if (!visible) return null;
-  return <div className="position-fixed d-flex flex-column align-items-end" style={{ bottom: 'calc(var(--float-bottom, 0px) + 1rem)', right: '1rem', zIndex: 1040 }}>
+  return <div className="position-fixed d-flex flex-column align-items-end" style={{ bottom: 'calc(var(--float-bottom, 0px) + 1rem)', right: '1rem', zIndex: 1040, pointerEvents: fabYield ? 'none' : undefined }}>
     {open && <Card className="shadow-lg mb-3 border-0" role="region" aria-label="Chat với nhân viên"
       style={{ width: 'min(360px, calc(100vw - 2rem))', height: 'min(580px, calc(100dvh - 6.5rem))' }}>
       <Card.Header className="bg-primary text-white d-flex align-items-center justify-content-between">
@@ -194,8 +198,8 @@ export default function ChatWidget() {
           </Card.Footer>
         </>}
     </Card>}
-    <Button onClick={() => setOpen((prev) => !prev)} className="rounded-circle shadow position-relative" aria-label={open ? 'Thu nhỏ chat' : 'Chat với nhân viên'} aria-expanded={open}
-      style={{ width: 56, height: 56 }}>
+    <Button ref={fabRef} onClick={() => setOpen((prev) => !prev)} className="rounded-circle shadow position-relative" aria-label={open ? 'Thu nhỏ chat' : 'Chat với nhân viên'} aria-expanded={open}
+      aria-hidden={fabYield || undefined} tabIndex={fabYield ? -1 : undefined} style={{ width: 56, height: 56, ...yieldStyle(fabYield) }}>
       {open ? <X size={26} /> : <ChatDotsFill size={24} />}
       {!open && conversation?.customerUnread > 0 && <Badge pill bg="danger" className="position-absolute top-0 start-100 translate-middle">{conversation.customerUnread}</Badge>}
     </Button>

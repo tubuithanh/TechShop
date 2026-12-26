@@ -160,7 +160,7 @@ const create = asyncHandler(async (req, res) => {
 const vouchers = asyncHandler(async (req, res) => {
   const { suggestVouchers } = require('../utils/voucherSuggest');
   const storeId = getScopedStoreId(req) || req.body.storeId;
-  res.json({ data: await suggestVouchers({ userId: req.body.userId, storeId, items: req.body.items }) });
+  res.json({ data: await suggestVouchers({ userId: req.body.userId, storeId, items: req.body.items, deliveryMethod: 'store_pickup' }) });
 });
 
 // @route GET /api/orders/pos/lookup-phone?phone= - nhận diện khách theo SĐT: thành viên / khách cũ chưa có tài khoản / khách mới

@@ -17,6 +17,7 @@ import DeleteProductModal from '../../components/admin/DeleteProductModal';
 import { useAuth } from '../../store/AuthContext';
 import { Trash } from 'react-bootstrap-icons';
 import AuditStamp from '../../components/admin/AuditStamp';
+import ConfigPriceWarning from '../../components/admin/ConfigPriceWarning'; // cảnh báo giá ngược cấu hình (KAN-45)
 
 function formatVND(value) {
   return value?.toLocaleString('vi-VN') + 'đ';
@@ -50,6 +51,7 @@ export default function AdminProductsPage() {
   const [categories, setCategories] = useState([]);
   const [brands, setBrands] = useState([]);
   const [showForm, setShowForm] = useState(false);
+  const [priceCheckKey, setPriceCheckKey] = useState(0); // đổi -> ConfigPriceWarning kiểm tra lại (KAN-45)
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -150,6 +152,7 @@ export default function AdminProductsPage() {
       setForm(emptyForm);
       setEditingId(null);
       loadProducts();
+      setPriceCheckKey((k) => k + 1); // kiểm tra lại giá theo cấu hình sau khi lưu (KAN-45)
     } catch (err) {
       alert(err.response?.data?.message || 'Lưu sản phẩm thất bại');
     }
@@ -267,6 +270,7 @@ export default function AdminProductsPage() {
           {showForm ? 'Đóng form' : '+ Thêm sản phẩm'}
         </Button>
       </div>
+      <ConfigPriceWarning refreshKey={priceCheckKey} />
 
       {showForm && (
         <Card className="shadow-sm mb-4">

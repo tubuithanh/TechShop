@@ -3,6 +3,7 @@ import { Container, Row, Col } from 'react-bootstrap';
 import { Facebook, Youtube, Instagram, Chat } from 'react-bootstrap-icons';
 import { useSettings } from '../store/SettingsContext';
 import { normalizeFooter, fillFooterText, isInternalLink } from '../utils/footer';
+import { safeSocialUrl } from '../utils/socialLinks'; // chỉ hiện liên kết https:// (KAN-56, KAN-57)
 
 // Danh sách liên kết trong footer (chữ sáng, gạch chân khi rê chuột). Link trong website dùng <Link>,
 // link ngoài (https://, mailto:, tel:) mở bằng thẻ <a> - link http(s) mở tab mới.
@@ -28,7 +29,10 @@ function FooterLinks({ links }) {
 
 export default function Footer() {
   const { settings } = useSettings();
-  const social = settings.socialLinks || {};
+  // SỬA LỖI (KAN-56 / TS_118, KAN-57 / TS_119): trước đây gắn thẳng giá trị cấu hình vào href - "fb.com/NEW" thành
+  // đường dẫn nội bộ (trang 404), "javascript:..." chạy mã khi khách bấm. Nay chỉ giữ liên kết https:// hợp lệ.
+  const raw = settings.socialLinks || {};
+  const social = Object.fromEntries(['facebook', 'youtube', 'instagram', 'zalo'].map((k) => [k, safeSocialUrl(raw[k])]));
   // Nội dung sửa ở Admin -> Cấu hình hệ thống -> Chân trang
   const footer = normalizeFooter(settings.footer);
 

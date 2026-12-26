@@ -106,6 +106,13 @@ const addAddress = asyncHandler(async (req, res) => {
   res.status(201).json({ data: user.addresses });
 });
 
+// QĐ06: sổ địa chỉ (nếu có địa chỉ) có ĐÚNG 1 địa chỉ mặc định - giữ địa chỉ mặc định đầu tiên, không có thì lấy địa chỉ đầu
+function ensureSingleDefault(user) {
+  if (!user.addresses.length) return;
+  const first = user.addresses.find((a) => a.isDefault) || user.addresses[0];
+  user.addresses.forEach((a) => { a.isDefault = a._id.toString() === first._id.toString(); });
+}
+
 const updateAddress = asyncHandler(async (req, res) => {
   const user = await User.findById(req.account._id);
   const address = user.addresses.id(req.params.addressId);
@@ -124,9 +131,14 @@ const updateAddress = asyncHandler(async (req, res) => {
     // chỉ nào). Tự động thăng địa chỉ khác lên mặc định; nếu đây là địa chỉ DUY NHẤT thì giữ nguyên
     // mặc định (không cho phép 1 địa chỉ duy nhất lại không phải mặc định).
     const other = user.addresses.find((a) => a._id.toString() !== address._id.toString());
-    if (other) other.isDefault = true;
-    else address.isDefault = true;
+    if (other) {
+      // SỬA LỖI (KAN-55 / TS_117): trước đây chỉ bật mặc định cho địa chỉ khác mà KHÔNG tắt của địa chỉ này
+      // (isDefault đã bị bỏ khỏi dữ liệu ghép ở trên) -> sổ địa chỉ có 2 địa chỉ mặc định, trái QĐ06
+      address.isDefault = false;
+      other.isDefault = true;
+    } else address.isDefault = true;
   }
+  ensureSingleDefault(user); // chốt chặn cuối: luôn đúng 1 địa chỉ mặc định (QĐ06)
   await user.save();
   res.json({ data: user.addresses });
 });

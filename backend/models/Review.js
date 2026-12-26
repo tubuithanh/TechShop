@@ -52,4 +52,31 @@ reviewSchema.plugin(searchablePlugin, {
   }
 });
 
+// SỬA LỖI (KAN-46 / TS_091): mọi thay đổi đánh giá (tạo, sửa, xóa - qua API, script hay trang quản trị) đều tính lại
+// số sao / số đánh giá lưu trên sản phẩm, để thẻ sản phẩm luôn khớp với phần đánh giá.
+const { recomputeProductRatings } = require('../utils/productRating');
+const touched = new WeakMap(); // sản phẩm cũ của đánh giá (khi đổi productId)
+reviewSchema.pre('save', async function rememberOldProduct() {
+  if (!this.isNew && this.isModified('productId')) {
+    const old = await this.constructor.findById(this._id).select('productId').lean();
+    touched.set(this, old?.productId || null);
+  }
+});
+reviewSchema.post('save', async function syncRatingAfterSave(doc) {
+  await recomputeProductRatings([doc.productId, touched.get(doc)]);
+});
+reviewSchema.post('insertMany', async (docs) => { await recomputeProductRatings((docs || []).map((d) => d.productId)); });
+reviewSchema.post('deleteOne', { document: true, query: false }, async (doc) => { await recomputeProductRatings(doc.productId); });
+reviewSchema.post(['findOneAndDelete', 'findOneAndUpdate'], async (doc) => { if (doc) await recomputeProductRatings(doc.productId); });
+// Xóa / sửa hàng loạt theo điều kiện: ghi nhớ sản phẩm bị ảnh hưởng trước, tính lại sau
+reviewSchema.pre(['deleteMany', 'updateMany'], async function collectProducts() {
+  this._ratingProducts = await this.model.distinct('productId', this.getFilter());
+});
+reviewSchema.post(['deleteMany', 'updateMany'], async function syncRatingAfterBulk() {
+  const ids = this._ratingProducts || [];
+  const update = this.getUpdate?.() || {};
+  const newProduct = update.productId || update.$set?.productId;
+  await recomputeProductRatings(newProduct ? [...ids, newProduct] : ids);
+});
+
 module.exports = mongoose.model('Review', reviewSchema);

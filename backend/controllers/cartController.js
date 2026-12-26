@@ -120,7 +120,8 @@ const addItem = asyncHandler(async (req, res) => {
   const qty = Number(quantity);
   if (!Number.isInteger(qty) || qty < 1) return res.status(400).json({ message: 'Số lượng không hợp lệ' }); // phải là số nguyên >= 1
 
-  const product = await Product.findById(productId);
+  // KAN-28 / TS_021: mã sản phẩm sai định dạng (VD "abc") trước đây ném lỗi "Cast to ObjectId failed" -> coi như không tồn tại
+  const product = require('mongoose').isValidObjectId(productId) ? await Product.findById(productId) : null;
   if (!product || !product.isActive) { // không có hoặc đã ẩn
     return res.status(404).json({ message: 'Sản phẩm không tồn tại hoặc đã ngừng kinh doanh' });
   }

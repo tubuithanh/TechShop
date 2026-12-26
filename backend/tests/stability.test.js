@@ -51,6 +51,21 @@ describe('Độ ổn định và an toàn nghiệp vụ', () => {
     expect((await auth(request(app).get('/api/auth/me'), current)).statusCode).toBe(401);
   });
 
+  test('TS_083 (KAN-38): Đổi mật khẩu mới trùng mật khẩu hiện tại -> 400, không đăng xuất thiết bị khác', async () => {
+    const email = 'trung-mk@example.com';
+    const token = (await registerUser({ email, password: 'matkhau123' })).body.accessToken;
+    const otherDevice = (await request(app).post('/api/auth/login').send({ email, password: 'matkhau123' })).body.accessToken;
+    const res = await auth(request(app).put('/api/auth/change-password'), token).send({ oldPassword: 'matkhau123', newPassword: 'matkhau123' });
+    expect(res.statusCode).toBe(400);
+    expect(res.body.message).toBe('Mật khẩu mới phải khác mật khẩu hiện tại');
+    expect(res.body.accessToken).toBeUndefined();
+    expect((await auth(request(app).get('/api/auth/me'), otherDevice)).statusCode).toBe(200); // thiết bị khác vẫn đăng nhập
+    expect((await request(app).post('/api/auth/login').send({ email, password: 'matkhau123' })).statusCode).toBe(200); // mật khẩu không đổi
+    // Mật khẩu mới khác -> vẫn đổi bình thường
+    const ok = await auth(request(app).put('/api/auth/change-password'), token).send({ oldPassword: 'matkhau123', newPassword: 'matkhau456' });
+    expect(ok.statusCode).toBe(200);
+  });
+
   test('TC-75: Giới hạn tần suất xin mã OTP đăng ký: quá 10 lần/15 phút -> 429', async () => {
     process.env.RATE_LIMIT_DISABLED = 'false';
     try {

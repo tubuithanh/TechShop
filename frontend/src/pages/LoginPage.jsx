@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { Container, Form, Button, Alert } from 'react-bootstrap';
 import DemoAccounts from '../components/DemoAccounts';
 import { useAuth } from '../store/AuthContext';
+import { validateEmail } from '../utils/customerValidation'; // thông báo kiểm tra tiếng Việt (KAN-39)
 
 const ZALO_ERROR_MESSAGES = {
   zalo_failed: 'Đăng nhập bằng Zalo thất bại, vui lòng thử lại',
@@ -28,6 +29,7 @@ export default function LoginPage() {
   const returnPath = isInternal && !fromPath.startsWith('/login') ? fromPath : '/';
   const [error, setError] = useState(zaloError ? `${zaloError}${zaloReason ? ` - Chi tiết: ${zaloReason}` : ''}` : '');
   const [loading, setLoading] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({}); // lỗi từng ô (tiếng Việt), KAN-39
 
   const handleZaloLogin = () => {
     // Điều hướng cả trang (không phải gọi API bằng axios) nên phải ghép URL đầy đủ của backend -
@@ -39,6 +41,10 @@ export default function LoginPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    // SỬA LỖI (KAN-39 / TS_084): tự kiểm tra bằng tiếng Việt (form đặt noValidate để trình duyệt không hiện thông báo tiếng Anh)
+    const errs = { email: validateEmail(form.email), password: form.password ? null : 'Vui lòng nhập mật khẩu' };
+    setFieldErrors(errs);
+    if (errs.email || errs.password) return;
     setLoading(true);
     try {
       const u = await login(form);
@@ -55,15 +61,17 @@ export default function LoginPage() {
   return (
     <Container style={{ maxWidth: '28rem' }} className="py-5">
       <h1 className="fs-4 fw-bold mb-4 text-center">Đăng nhập</h1>
-      <Form onSubmit={handleSubmit} className="d-flex flex-column gap-3">
+      <Form noValidate onSubmit={handleSubmit} className="d-flex flex-column gap-3">
         <Form.Group>
           <Form.Label className="small fw-medium">Email</Form.Label>
           <Form.Control
             type="email"
             required
             value={form.email}
-            onChange={(e) => setForm({ ...form, email: e.target.value })}
+            isInvalid={!!fieldErrors.email}
+            onChange={(e) => { setForm({ ...form, email: e.target.value }); setFieldErrors((f) => ({ ...f, email: null })); }}
           />
+          <Form.Control.Feedback type="invalid">{fieldErrors.email}</Form.Control.Feedback>
         </Form.Group>
         <Form.Group>
           <div className="d-flex justify-content-between align-items-baseline">
@@ -76,8 +84,10 @@ export default function LoginPage() {
             type="password"
             required
             value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
+            isInvalid={!!fieldErrors.password}
+            onChange={(e) => { setForm({ ...form, password: e.target.value }); setFieldErrors((f) => ({ ...f, password: null })); }}
           />
+          <Form.Control.Feedback type="invalid">{fieldErrors.password}</Form.Control.Feedback>
         </Form.Group>
         {resetMessage && !error && (
           <Alert variant="success" className="small py-2 mb-0">

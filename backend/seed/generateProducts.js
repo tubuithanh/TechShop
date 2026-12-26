@@ -1,5 +1,6 @@
 const { makeSlug } = require('../utils/slug');
 const { buildExtraSpecs } = require('./extraSpecs');
+const { buildAccessorySpecs } = require('./accessorySpecs'); // thông số đúng theo từng phụ kiện (KAN-35)
 
 function pick(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
@@ -231,20 +232,16 @@ const CATEGORY_DEFS = [
     priceRange: [99000, 3500000],
     brands: {
       Anker: ['PowerCore 10000', 'PowerCore 20000', 'Sạc nhanh 65W GaN', 'Cáp USB-C to Lightning'],
-      Baseus: ['Cáp sạc nhanh 100W', 'Sạc dự phòng 20000mAh', 'Đế sạc không dây 3-in-1'],
+      Baseus: ['Cáp sạc nhanh 100W', 'Sạc dự phòng Baseus 20000mAh', 'Đế sạc không dây 3-in-1'],
       Logitech: ['Chuột MX Master 3S', 'Bàn phím MX Keys', 'Chuột M331'],
-      Xiaomi: ['Sạc dự phòng 20000mAh', 'Cân điện tử Mi Smart Scale'],
+      // KAN-36 / TS_081: trước đây Baseus và Xiaomi cùng tên "Sạc dự phòng 20000mAh" -> thêm thương hiệu vào tên
+      Xiaomi: ['Sạc dự phòng Xiaomi 20000mAh', 'Cân điện tử Mi Smart Scale'],
       ASUS: ['Balo laptop ASUS', 'Chuột gaming ROG Gladius III']
     },
     variants: ['Đen', 'Trắng', 'Xám'],
-    buildSpecs: (ctx) => ({
-      'Chất liệu': pick(['Nhựa ABS chống cháy', 'Nhôm nguyên khối', 'Vải Polyester chống thấm', 'Silicone cao cấp']),
-      'Màu sắc': ctx.variant,
-      'Công suất/Dung lượng': pick(['65W', '100W', '20000mAh', '10000mAh', '18W']),
-      'Kích thước/Chiều dài': pick(['1m', '2m', 'Nhỏ gọn cầm tay']),
-      'Tương thích': pick(['Universal (đa thiết bị)', 'iPhone/iPad', 'Laptop/Điện thoại Android']),
-      'Bảo hành đổi mới': '30 ngày đầu nếu lỗi NSX'
-    })
+    // SỬA LỖI (KAN-35 / TS_080): trước đây chọn NGẪU NHIÊN công suất / chất liệu / tương thích cho mọi phụ kiện
+    // (cân điện tử "20000mAh", bàn phím "18W"...); nay lấy thông số đúng theo từng sản phẩm - xem accessorySpecs.js
+    buildSpecs: (ctx) => buildAccessorySpecs(ctx)
   }
 ];
 
@@ -440,7 +437,12 @@ function generateProducts({ categoryIdBySlug, brandIdByName, categoryLabelBySlug
     const { mode, options: fixedOptions, maxColors = 3 } = VARIANT_MODE[catDef.slug];
     for (const [brand, models] of Object.entries(catDef.brands)) {
       for (const model of models) {
-        for (const config of mode === 'config' ? catDef.variants : [null]) {
+        // SỬA LỖI (KAN-45 / TS_090): trước đây mỗi cấu hình laptop / màn hình lấy giá ngẫu nhiên riêng -> bản cấu hình
+        // cao rẻ hơn bản thấp. Nay cả dòng máy dùng chung 1 giá gốc + 1 mức giảm, cấu hình sau (cao hơn) đắt thêm mỗi bậc.
+        const modelBasePrice = randInt(catDef.priceRange[0], catDef.priceRange[1]);
+        const modelDiscountRate = Math.random() < 0.6 ? randInt(5, 25) / 100 : 0;
+        const configList = mode === 'config' ? catDef.variants : [null];
+        for (const [configIndex, config] of configList.entries()) {
       globalIndex += 1;
       const title = config ? `${model} ${config}` : model;
       const options = mode === 'options' ? pickOrdered(fixedOptions || catDef.variants, 1, 3) : [''];
@@ -461,8 +463,9 @@ function generateProducts({ categoryIdBySlug, brandIdByName, categoryLabelBySlug
       const { featuredImage, imageURLs } = buildImages({ title, categorySlug: catDef.slug, brand, variant, specs });
 
       const [minPrice, maxPrice] = catDef.priceRange;
-      const basePrice = randInt(minPrice, maxPrice);
-      const discountRate = Math.random() < 0.6 ? randInt(5, 25) / 100 : 0;
+      const configStep = catDef.slug === 'man-hinh' ? 0.2 : 0.15; // giống utils/configPricing.js
+      const basePrice = config ? roundPrice(modelBasePrice * (1 + configStep * configIndex)) : randInt(minPrice, maxPrice);
+      const discountRate = config ? modelDiscountRate : Math.random() < 0.6 ? randInt(5, 25) / 100 : 0;
       const variants = [];
       colors.forEach((c, colorIndex) => {
         options.forEach((opt, optionIndex) => {

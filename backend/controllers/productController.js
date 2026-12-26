@@ -18,6 +18,28 @@ const { NUMERIC_KEYS } = require('../utils/specNumbers');
 // @route GET /api/products/filter-ranges?categoryId=&brandId=&keyword=
 // Khoảng giá trị THỰC TẾ (thấp nhất - cao nhất) của giá bán và các thông số dạng số - làm giới hạn cho thanh kéo
 // lọc ở trang danh sách sản phẩm. keys: danh sách thông số cần tính (chỉ nhận khóa trong NUMERIC_KEYS).
+// @route GET /api/products/home-stats - số liệu thật cho các ô thống kê ở trang chủ (SỬA LỖI KAN-47 / TS_092)
+// Trước đây trang chủ ghi cố định "1.000+ sản phẩm" và "4.6/5" trong khi thực tế 263 sản phẩm, trung bình 3,8/5.
+// productCount: sản phẩm đang bán (cùng điều kiện với danh sách sản phẩm); ratingAverage: trung bình mọi đánh giá
+// của các sản phẩm đó (cùng cách tính với phần đánh giá ở trang chi tiết).
+const getHomeStats = asyncHandler(async (req, res) => {
+  const activeIds = await Product.distinct('_id', { isActive: true });
+  const [row] = await Review.aggregate([
+    { $match: { productId: { $in: activeIds } } },
+    { $group: { _id: null, avg: { $avg: '$rating' }, count: { $sum: 1 } } }
+  ]);
+  res.json({ data: { productCount: activeIds.length, ratingAverage: row ? Math.round(row.avg * 10) / 10 : 0, ratingCount: row?.count || 0 } });
+});
+
+// @route GET /api/products/admin/config-price-check - cảnh báo giá ngược cấu hình cho trang quản trị (SỬA LỖI KAN-45 / TS_090)
+// Cùng dòng máy mà bản cấu hình cao (RAM / SSD / kích thước lớn hơn) lại rẻ hơn bản cấu hình thấp -> liệt kê để admin sửa.
+const getConfigPriceCheck = asyncHandler(async (req, res) => {
+  const { findConfigPriceInversions } = require('../utils/configPricing');
+  const products = await Product.find({ isActive: true }).select('title categoryId brandId price salePrice effectivePrice').lean();
+  const pairs = findConfigPriceInversions(products);
+  res.json({ data: { count: pairs.length, pairs: pairs.slice(0, 200) } });
+});
+
 const getFilterRanges = asyncHandler(async (req, res) => {
   const { categoryId, brandId, keyword } = req.query;
   const match = { isActive: true, ...(searchFilter(keyword) || {}) };
@@ -235,8 +257,22 @@ const SYSTEM_FIELDS = ['_id', 'slug', 'soldCount', 'ratingAverage', 'ratingCount
 const editableFields = (body) => Object.fromEntries(Object.entries(body || {}).filter(([k]) => !SYSTEM_FIELDS.includes(k)));
 const validVat = v => typeof v === 'number' && Number.isFinite(v) && v>=0 && v<=100 && Math.abs(v*100-Math.round(v*100))<1e-8;
 
+// SỬA LỖI (KAN-36 / TS_081): 2 sản phẩm khác nhau cùng tên "Sạc dự phòng 20000mAh" khiến khách không phân biệt được
+// khi tìm kiếm / so sánh -> tên sản phẩm phải là duy nhất (không phân biệt hoa thường, khoảng trắng thừa)
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const duplicateTitleMessage = (title) => `Đã có sản phẩm tên "${title}", vui lòng đặt tên khác (VD: thêm thương hiệu hoặc model) để khách phân biệt`;
+async function duplicateTitle(title, excludeId) {
+  const name = typeof title === 'string' ? title.trim().replace(/\s+/g, ' ') : '';
+  if (!name) return null; // thiếu tên -> để kiểm tra bắt buộc báo lỗi như cũ
+  const pattern = new RegExp(`^\\s*${name.split(' ').map(escapeRegex).join('\\s+')}\\s*$`, 'i');
+  const hit = await Product.findOne({ title: pattern, ...(excludeId ? { _id: { $ne: excludeId } } : {}) }).select('title');
+  return hit ? duplicateTitleMessage(hit.title) : null;
+}
+
 const createProduct = asyncHandler(async (req, res) => {
   const body = req.body;
+  const dup = await duplicateTitle(body?.title);
+  if (dup) return res.status(409).json({ message: dup });
   if (body.vatRate !== undefined && !validVat(body.vatRate)) return res.status(400).json({ message: 'VAT phải từ 0–100%, tối đa 2 chữ số thập phân' });
   if (body.vatRate === undefined) body.vatRate = (await require('../models/Setting').findOne())?.vatRate ?? 10;
   const slug = makeSlug(body.title) + '-' + Date.now().toString().slice(-5);
@@ -248,6 +284,10 @@ const updateProduct = asyncHandler(async (req, res) => {
   if (req.body.vatRate !== undefined && !validVat(req.body.vatRate)) return res.status(400).json({ message: 'VAT phải từ 0–100%, tối đa 2 chữ số thập phân' });
   const product = await Product.findById(req.params.id);
   if (!product) return res.status(404).json({ message: 'Không tìm thấy sản phẩm' });
+  if (req.body.title !== undefined) {
+    const dup = await duplicateTitle(req.body.title, product._id); // KAN-36: đổi tên trùng sản phẩm khác
+    if (dup) return res.status(409).json({ message: dup });
+  }
 
   // Phiên bản bị xóa khỏi danh sách: chỉ cho xóa khi không còn hàng ở bất kỳ cửa hàng nào - nếu không,
   // tồn kho đó "mồ côi" (trỏ tới phiên bản không còn tồn tại). Muốn ngừng bán thì tắt isActive.
@@ -340,6 +380,8 @@ const deleteProductPermanently = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  getHomeStats,
+  getConfigPriceCheck,
   checkPermanentDelete,
   deleteProductPermanently,
   getFilterRanges,

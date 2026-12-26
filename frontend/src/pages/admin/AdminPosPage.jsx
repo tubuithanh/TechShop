@@ -5,6 +5,7 @@ import api from '../../services/api';
 import { storeService } from '../../services/storeService';
 import { useAuth } from '../../store/AuthContext';
 import { money } from '../../utils/orderWorkflow';
+import { discountText } from '../../utils/voucherText';
 import { placeholderImage } from '../../utils/placeholderImage';
 import OrderReceipt from '../../components/admin/OrderReceipt';
 import VatBreakdown from '../../components/VatBreakdown';
@@ -410,7 +411,7 @@ export default function AdminPosPage() {
                         <div className="flex-grow-1 min-w-0">
                           <div className="small fw-bold">{v.code} {i === 0 && <Badge bg="danger" className="fw-normal ms-1">Tốt nhất</Badge>}{v.forTier && <Badge bg="warning" text="dark" className="fw-normal ms-1">Hạng thành viên</Badge>}</div>
                           <div className="text-muted text-truncate" style={{ fontSize: '0.72rem' }}>
-                            {v.description || (v.discountType === 'percent' ? 'Giảm ' + v.discountValue + '%' + (v.maxDiscountAmount ? ' tối đa ' + money(v.maxDiscountAmount) : '') : 'Giảm ' + money(v.discountValue))}
+                            {v.description || discountText(v)}
                             {v.limited && ' · áp dụng một số sản phẩm'} · HSD {new Date(v.endDate).toLocaleDateString('vi-VN')}
                           </div>
                         </div>
@@ -422,7 +423,7 @@ export default function AdminPosPage() {
                     );
                   })}
                   {offers?.nearly.map((v) => (
-                    <div key={v.code} className="small text-muted mt-1">💡 Mua thêm <b className="text-danger">{money(v.missing)}</b> để dùng mã <b>{v.code}</b> ({v.discountType === 'percent' ? 'giảm ' + v.discountValue + '%' : 'giảm ' + money(v.discountValue)})</div>
+                    <div key={v.code} className="small text-muted mt-1">💡 Mua thêm <b className="text-danger">{money(v.missing)}</b> để dùng mã <b>{v.code}</b> ({discountText(v).replace(/^Giảm/, 'giảm')})</div>
                   ))}
                 </div>
               )}

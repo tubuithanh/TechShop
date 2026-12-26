@@ -2,6 +2,7 @@ const { makeSlug } = require('../utils/slug');
 const Category = require('../models/Category');
 const Product = require('../models/Product');
 const asyncHandler = require('../utils/asyncHandler');
+const { normalizeName, nameError, findSimilarName } = require('../utils/nameRules'); // KAN-50
 
 const getCategories = asyncHandler(async (req, res) => {
   const categories = await Category.find().sort({ name: 1 });
@@ -15,8 +16,21 @@ function buildCategorySlug(name) {
   return makeSlug(name);
 }
 
+// SỬA LỖI (KAN-50 / TS_095): tên rỗng trước đây đi thẳng xuống Mongoose -> lỗi kỹ thuật
+// "Category validation failed: name: Path `name` is required., slug: ..."; nay kiểm tra tên ở controller (2-100 ký tự)
+async function categoryNameProblem(name, excludeId) {
+  const err = nameError(name, 'danh mục');
+  if (err) return { status: 400, message: err };
+  const similar = await findSimilarName(Category, name, excludeId);
+  if (similar) return { status: 409, message: `Tên danh mục đã tồn tại (trùng với "${similar.name}")` };
+  return null;
+}
+
 const createCategory = asyncHandler(async (req, res) => {
-  const { name, image } = req.body;
+  const { image } = req.body;
+  const problem = await categoryNameProblem(req.body.name);
+  if (problem) return res.status(problem.status).json({ message: problem.message });
+  const name = normalizeName(req.body.name);
   const slug = buildCategorySlug(name);
   try {
     const category = await Category.create({ name, image, slug });
@@ -35,8 +49,13 @@ const updateCategory = asyncHandler(async (req, res) => {
   // (utils/specTemplates.js) và backend tách số/lọc theo đúng bản trong code. Nếu cho sửa ở database,
   // 2 bên lệch nhau: giao diện hiện ô lọc cho trường mà backend không lọc được (bộ lọc âm thầm vô hiệu).
   const { specTemplate, ...updates } = req.body;
+  if (req.body.name !== undefined) {
+    const problem = await categoryNameProblem(req.body.name, category._id);
+    if (problem) return res.status(problem.status).json({ message: problem.message });
+    updates.name = normalizeName(req.body.name);
+  }
   Object.assign(category, updates);
-  if (req.body.name) category.slug = buildCategorySlug(req.body.name);
+  if (req.body.name !== undefined) category.slug = buildCategorySlug(updates.name);
   try {
     await category.save();
     res.json({ data: category });

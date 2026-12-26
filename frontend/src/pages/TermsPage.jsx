@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import LegalPage from '../components/LegalPage';
 import { useSettings } from '../store/SettingsContext';
+import { RETURN_DAYS } from '../utils/storePolicy'; // cam kết dùng chung với trang chủ (KAN-51)
 
 const vnd = (n) => `${Number(n || 0).toLocaleString('vi-VN')}đ`;
 
@@ -220,7 +221,7 @@ export default function TermsPage() {
         <>
           <h3 className="fs-6 fw-semibold text-body">Đổi trả</h3>
           <p>
-            Sản phẩm lỗi do nhà sản xuất được <strong>đổi mới miễn phí trong 30 ngày</strong> kể từ ngày nhận hàng. Sản
+            Sản phẩm lỗi do nhà sản xuất được <strong>đổi mới miễn phí trong {RETURN_DAYS} ngày</strong> kể từ ngày nhận hàng. Sản
             phẩm đổi trả cần còn đầy đủ hộp, phụ kiện, quà tặng kèm (nếu có), không trầy xước, móp méo hoặc có dấu hiệu
             can thiệp phần cứng.
           </p>

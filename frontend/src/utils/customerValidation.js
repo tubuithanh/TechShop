@@ -34,6 +34,15 @@ function validatePhone(phone) {
   return null;
 }
 
+// Email (SỬA LỖI KAN-39 / TS_084): form tự kiểm tra bằng tiếng Việt thay cho thông báo mặc định của trình duyệt
+// (trình duyệt tiếng Anh hiện "Please fill out this field." / "Please enter a part following '@'...")
+function validateEmail(email) {
+  const value = String(email || '').trim();
+  if (!value) return 'Vui lòng nhập email';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return 'Email không hợp lệ, vui lòng nhập đúng dạng ten@example.com';
+  return null;
+}
+
 // Mật khẩu tài khoản khách hàng: tối thiểu 8 ký tự, có cả chữ và số
 function validatePassword(password) {
   const value = String(password || '');
@@ -81,5 +90,6 @@ export {
   normalizePhone,
   validatePhone,
   validatePassword,
+  validateEmail,
   normalizeAddresses
 };
