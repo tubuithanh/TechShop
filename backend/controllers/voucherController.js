@@ -134,12 +134,18 @@ const myVouchers = asyncHandler(async (req, res) => {
     { $group: { _id: '$voucherCode', n: { $sum: 1 }, saved: { $sum: { $ifNull: ['$voucherDiscount', 0] } }, last: { $max: '$createdAt' }, orders: { $push: { _id: '$_id', code: '$orderCode' } } } }
   ]);
   const usedBy = new Map(usage.map((u) => [u._id, u]));
+  // KAN-42: khách đã có đơn (không tính đơn hủy / trả) thì không hiện mã "chỉ cho đơn đầu tiên" - giống gợi ý giỏ hàng
+  // (utils/voucherSuggest.js) và kiểm tra lúc đặt hàng (utils/voucherRules.js). Trước đây ví vẫn để mã này ở "Dùng ngay".
+  const hasOrder = list.some((v) => v.firstOrderOnly)
+    ? (await Order.countDocuments({ userId: req.account._id, status: { $nin: ['cancelled', 'returned'] } })) > 0
+    : false;
   const soon = new Date(now.getTime() + 3 * 86400000); // mốc "sắp hết hạn" = 3 ngày nữa
   const out = { ready: [], expiring: [], upcoming: [], locked: [], used: [] };
   for (const v of list) {
     const mine = usedBy.get(v.code)?.n || 0; // số lần khách đã dùng mã này
     const left = v.perCustomerLimit > 0 ? v.perCustomerLimit - mine : null; // null = không giới hạn
     if (left !== null && left <= 0) continue; // hết lượt của khách -> không hiện
+    if (v.firstOrderOnly && hasOrder) continue; // mã cho khách mới mà khách đã có đơn -> không hiện
     const item = { // dữ liệu hiển thị
       code: v.code, description: v.description, discountType: v.discountType, discountValue: v.discountValue, maxDiscountAmount: v.maxDiscountAmount,
       weekdays: v.weekdays || [], firstOrderOnly: !!v.firstOrderOnly,

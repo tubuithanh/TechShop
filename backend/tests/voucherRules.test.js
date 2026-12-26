@@ -83,12 +83,17 @@ describe('Điều kiện mã giảm giá (KAN-40 / 41 / 42 / 43)', () => {
     const first = await c.quote('CHAOBAN5'); // khách mới chưa có đơn
     expect(first.statusCode).toBe(200);
     expect(first.body.data.voucherDiscount).toBe(165000);
+    const wallet = async () => (await auth(request(app).get('/api/vouchers/mine'), c.token)).body.data;
+    expect((await wallet()).ready.map((v) => v.code)).toContain('CHAOBAN5'); // khách mới: ví hiện mã
     await Order.collection.insertOne({ userId: new (require('mongoose').Types.ObjectId)(c.userId), status: 'delivered', items: [], createdAt: new Date() }); // đã có 1 đơn
     const again = await c.quote('CHAOBAN5');
     expect(again.statusCode).toBe(400);
     expect(again.body.message).toBe('Mã chỉ áp dụng cho đơn hàng đầu tiên của khách hàng mới');
     const sug = await auth(request(app).get(`/api/vouchers/suggest?storeId=${c.storeId}`), c.token);
     expect(sug.body.data.eligible.map((v) => v.code)).not.toContain('CHAOBAN5');
+    // Kiểm thử lại KAN-42: ví voucher không còn để CHAOBAN5 ở "Dùng ngay" / "Sắp hết hạn" khi khách đã có đơn
+    const w = await wallet();
+    expect([...w.ready, ...w.expiring, ...w.upcoming].map((v) => v.code)).not.toContain('CHAOBAN5');
   });
 
   test('TS_088 (KAN-43): thông báo đơn tối thiểu dùng định dạng VNĐ 10.000.000đ', async () => {
