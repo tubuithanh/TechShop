@@ -273,7 +273,7 @@ export default function AdminWarrantyCardsPage() {
       <h1 className="fs-4 fw-bold mb-1">Sổ bảo hành điện tử</h1>
       <p className="text-muted small mb-3">
         Mỗi máy bán ra có 1 sổ bảo hành, tạo tự động khi giao hàng thành công. Thời hạn theo sản phẩm (mặc định 12 tháng),
-        tính từ ngày mua hoặc ngày kích hoạt, cộng thêm các gói gia hạn khách đã mua.
+        tính từ ngày giao hàng thành công hoặc ngày kích hoạt, cộng thêm các gói gia hạn khách đã mua.
       </p>
       <Tabs defaultActiveKey="cards" className="mb-3" mountOnEnter>
         <Tab eventKey="cards" title="Sổ bảo hành"><CardsTab /></Tab>

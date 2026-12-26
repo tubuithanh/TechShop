@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { Table } from 'react-bootstrap';
 import LegalPage from '../components/LegalPage';
 import { useSettings } from '../store/SettingsContext';
-import { RETURN_DAYS, INNER_CITY_DELIVERY, WARRANTY_DEVICE_MONTHS, WARRANTY_ACCESSORY_MONTHS } from '../utils/storePolicy'; // cam kết dùng chung với trang chủ (KAN-51)
+import { RETURN_DAYS, INNER_CITY_DELIVERY, OTHER_AREA_DELIVERY, WARRANTY_DEVICE_MONTHS, WARRANTY_ACCESSORY_MONTHS } from '../utils/storePolicy'; // cam kết dùng chung với trang chủ (KAN-51)
 
 // Các trang chính sách / hỗ trợ khách hàng liên kết từ footer. Nội dung khớp với cách hệ thống đang hoạt
 // động và với Điều khoản sử dụng (đổi trả 30 ngày, bảo hành tính từ ngày giao, COD/VNPay...).
@@ -185,7 +185,7 @@ export function ShippingPolicyPage() {
       content: (
         <ul className="mb-0">
           <li>Nội thành các tỉnh/thành có chi nhánh {shop}: giao trong {INNER_CITY_DELIVERY} kể từ khi đơn được xác nhận;</li>
-          <li>Các khu vực khác: 3–5 ngày làm việc;</li>
+          <li>Các khu vực khác: {OTHER_AREA_DELIVERY};</li>
           <li>Đơn thanh toán qua VNPay được xử lý sau khi thanh toán thành công; thời gian có thể kéo dài vào dịp lễ, Tết hoặc do thời tiết.</li>
         </ul>
       )

@@ -69,6 +69,31 @@ async function fixAccessories() {
   console.log(`${tag} Sửa thông số ${fixed}/${list.length} phụ kiện` + (missing.length ? ` | chưa có bảng thông số: ${[...new Set(missing)].join('; ')}` : ''));
 }
 
+// ---------- KAN-62: thông số chính của điện thoại, máy tính bảng, laptop theo mẫu máy ----------
+async function fixDeviceSpecs() {
+  head('KAN-62 Thông số theo mẫu máy (điện thoại, máy tính bảng, laptop)');
+  const { deviceSpecsFor } = require('./deviceSpecs');
+  for (const slug of ['dien-thoai', 'may-tinh-bang', 'laptop']) {
+    const cat = await Category.findOne({ slug });
+    if (!cat) continue;
+    const list = await Product.find({ categoryId: cat._id });
+    let fixed = 0; const missing = [];
+    for (const p of list) {
+      const own = deviceSpecsFor(slug, p.title);
+      if (!own) { missing.push(p.title); continue; }
+      const old = p.specifications instanceof Map ? Object.fromEntries(p.specifications) : { ...(p.specifications || {}) };
+      const specs = { ...old, ...own }; // giữ thứ tự cũ, ghi đè thông số chính
+      if (JSON.stringify(old) === JSON.stringify(specs)) continue;
+      fixed += 1;
+      if (DRY) continue;
+      p.specifications = specs;
+      if (p.description) p.description = p.description.replace(/Thông số nổi bật: [\s\S]*?\. Sản phẩm/, `Thông số nổi bật: ${Object.entries(specs).slice(0, 5).map(([k, v]) => `${k}: ${v}`).join(' — ')}. Sản phẩm`);
+      await p.save();
+    }
+    console.log(`${tag} ${cat.name}: sửa ${fixed}/${list.length}` + (missing.length ? ` | chưa có trong bảng: ${[...new Set(missing)].slice(0, 8).join('; ')}${missing.length > 8 ? '…' : ''}` : ''));
+  }
+}
+
 // ---------- KAN-42: mã giảm giá ----------
 const VOUCHER_FIXES = [
   { code: 'FREESHIP', set: { discountType: 'shipping' }, unset: { maxDiscountAmount: '' } },
@@ -95,6 +120,18 @@ async function fixPrices() {
   console.log(`${tag} ${r.before} cặp ngược giá` + (DRY ? '' : ` -> còn ${r.after} (đặt lại giá ${r.changed} sản phẩm)`));
 }
 
+// ---------- KAN-60: mô tả sản phẩm hứa "đổi trả trong 7 ngày đầu" trái chính sách 30 ngày ----------
+async function fixDescriptions() {
+  head('KAN-60 Cam kết đổi trả trong mô tả sản phẩm');
+  const { RETURN_POLICY_SENTENCE, OLD_RETURN_SENTENCE } = require('./generateProducts');
+  const list = await Product.find({ description: { $regex: OLD_RETURN_SENTENCE.source } }).select('description');
+  if (!DRY) {
+    for (const p of list) await Product.updateOne({ _id: p._id }, { $set: { description: p.description.replace(OLD_RETURN_SENTENCE, RETURN_POLICY_SENTENCE) } });
+  }
+  const left = DRY ? list.length : await Product.countDocuments({ description: { $regex: OLD_RETURN_SENTENCE.source } });
+  console.log(`${tag} Sửa ${list.length} mô tả "đổi trả trong 7 ngày đầu" -> "đổi mới miễn phí trong 30 ngày"` + (DRY ? '' : ` | còn ${left}`));
+}
+
 // ---------- KAN-46: số sao / số đánh giá ----------
 async function fixRatings() {
   head('KAN-46 Số sao và số đánh giá');
@@ -110,8 +147,10 @@ async function main() {
   console.log(`${DRY ? 'XEM TRƯỚC (không ghi)' : 'ĐANG SỬA'} database ${remote ? 'ONLINE' : 'local'}`);
   await fixDuplicates(); // trước tiên: gộp trùng, các bước sau mới tính đúng nhóm cấu hình / phụ kiện
   await fixAccessories();
+  await fixDeviceSpecs();
   await fixVouchers();
   await fixPrices();
+  await fixDescriptions();
   await fixRatings(); // cuối cùng
   await mongoose.disconnect();
 }

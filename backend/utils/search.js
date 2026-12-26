@@ -37,7 +37,10 @@ function buildSearchTokens(parts) {
 // Điều kiện truy vấn cho từ khóa người dùng gõ; null nếu từ khóa rỗng
 function searchFilter(query) {
   const words = splitWords(query).slice(0, MAX_QUERY_WORDS).map((w) => w.slice(0, MAX_PREFIX));
-  return words.length ? { searchTokens: { $all: words } } : null;
+  if (words.length) return { searchTokens: { $all: words } };
+  // KAN-61: người dùng CÓ nhập nhưng toàn ký tự đặc biệt ("***", "(", "[") -> không khớp gì, thay vì bỏ điều kiện
+  // tìm kiếm (trước đây trả về toàn bộ 1.000 sản phẩm). Không nhập gì (rỗng / chỉ khoảng trắng) -> không lọc như cũ.
+  return String(query ?? '').trim() ? { searchTokens: { $in: [] } } : null;
 }
 
 // Plugin Mongoose: thêm trường searchTokens (ẩn khỏi kết quả trả về) + index, và tự tính lại trước mỗi lần

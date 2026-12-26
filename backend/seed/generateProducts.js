@@ -1,6 +1,7 @@
 const { makeSlug } = require('../utils/slug');
 const { buildExtraSpecs } = require('./extraSpecs');
 const { buildAccessorySpecs } = require('./accessorySpecs'); // thông số đúng theo từng phụ kiện (KAN-35)
+const { deviceSpecsFor } = require('./deviceSpecs'); // thông số chính đúng theo mẫu máy (KAN-62)
 
 function pick(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
@@ -375,14 +376,19 @@ function buildImages({ title, categorySlug }) {
   return { featuredImage: urls[0], imageURLs: urls };
 }
 
+// Câu cam kết đổi trả trong mô tả sản phẩm - khớp Chính sách đổi trả (đổi mới miễn phí 30 ngày nếu lỗi nhà sản xuất)
+const RETURN_POLICY_SENTENCE = 'đổi mới miễn phí trong 30 ngày nếu phát hiện lỗi từ nhà sản xuất,';
+const OLD_RETURN_SENTENCE = /hỗ trợ đổi trả trong 7 ngày đầu\s+nếu phát hiện lỗi từ nhà sản xuất,/; // dữ liệu cũ (KAN-60)
+
 function buildDescription({ title, brand, categoryLabel, shortDescription, specs }) {
   const entries = Object.entries(specs).slice(0, 5);
   const specLine = entries.map(([k, v]) => `${k}: ${v}`).join(' — ');
   return (
     `${title} thuộc dòng ${categoryLabel.toLowerCase()} chính hãng ${brand}, ${shortDescription.toLowerCase()}. ` +
     `Thông số nổi bật: ${specLine}. ` +
-    `Sản phẩm được phân phối chính hãng tại hệ thống TechShop, đầy đủ hóa đơn VAT, hỗ trợ đổi trả trong 7 ngày đầu ` +
-    `nếu phát hiện lỗi từ nhà sản xuất, cùng đội ngũ tư vấn kỹ thuật hỗ trợ nhiệt tình trên toàn quốc.`
+    // KAN-60: trước đây ghi "đổi trả trong 7 ngày đầu", trái chính sách đổi mới 30 ngày (frontend/src/utils/storePolicy.js)
+    `Sản phẩm được phân phối chính hãng tại hệ thống TechShop, đầy đủ hóa đơn VAT, ${RETURN_POLICY_SENTENCE} ` +
+    `cùng đội ngũ tư vấn kỹ thuật hỗ trợ nhiệt tình trên toàn quốc.`
   );
 }
 
@@ -457,6 +463,8 @@ function generateProducts({ categoryIdBySlug, brandIdByName, categoryLabelBySlug
       for (const [key, value] of Object.entries(extraSpecs)) {
         if (!(key in specs)) specs[key] = value;
       }
+      // KAN-62: chip, màn hình, camera, mạng, kháng nước... đúng theo mẫu máy (trước đây bốc ngẫu nhiên theo danh mục)
+      Object.assign(specs, deviceSpecsFor(catDef.slug, model) || {});
       const shortDescription = pick(SHORT_DESC_TEMPLATES[catDef.slug]);
       const categoryLabel = categoryLabelBySlug[catDef.slug];
       const description = buildDescription({ title, brand, categoryLabel, shortDescription, specs });
@@ -514,4 +522,4 @@ function generateProducts({ categoryIdBySlug, brandIdByName, categoryLabelBySlug
   return products;
 }
 
-module.exports = { generateProducts, CATEGORY_DEFS, buildImages };
+module.exports = { generateProducts, CATEGORY_DEFS, buildImages, RETURN_POLICY_SENTENCE, OLD_RETURN_SENTENCE };

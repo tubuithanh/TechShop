@@ -19,7 +19,8 @@ export default function ComparePage() {
   // giữ tên sản phẩm đã chọn khi đổi từ khóa
   const [selectedNames, setSelectedNames] = useState(() => Object.fromEntries(getCompare().map((p) => [p._id, p.title])));
   // KAN-58: danh mục của từng sản phẩm đã chọn -> chỉ so sánh cùng danh mục, gợi ý theo danh mục sản phẩm đầu tiên
-  const [selectedCats, setSelectedCats] = useState(() => Object.fromEntries(getCompare().map((p) => [p._id, { id: p.categoryKey || '', name: p.categoryName || '' }])));
+  // KAN-59: so theo LOẠI (danh mục; riêng phụ kiện là loại phụ kiện: balo, chuột, sạc...) - xem utils/productKind.js
+  const [selectedCats, setSelectedCats] = useState(() => Object.fromEntries(getCompare().map((p) => [p._id, p.categoryKey ? categoryOf(p) : { id: '', name: '' }])));
   const lockedCat = selectedIds.map((id) => selectedCats[id]).find((c) => c?.id) || null;
   const [error, setError] = useState('');
 
@@ -46,8 +47,9 @@ export default function ComparePage() {
     let ignore = false;
     const timer = setTimeout(() => {
       productService
-        .getProducts({ keyword, limit: 24, ...(lockedCat ? { categoryId: lockedCat.id } : {}) }) // chỉ gợi ý cùng danh mục
-        .then((res) => !ignore && setAllProducts(res.data))
+        .getProducts({ keyword, limit: 48, ...(lockedCat ? { categoryId: lockedCat.catId || lockedCat.id.split('|')[0] } : {}) }) // chỉ gợi ý cùng danh mục
+        // phụ kiện: chỉ giữ sản phẩm cùng loại với sản phẩm đã chọn (balo -> balo)
+        .then((res) => !ignore && setAllProducts(lockedCat ? res.data.filter((p) => categoryOf(p).id === lockedCat.id) : res.data))
         .catch(() => !ignore && setError('Không tải được danh sách sản phẩm'));
     }, 300);
     return () => {
@@ -61,8 +63,8 @@ export default function ComparePage() {
     if (!removing) {
       const cat = categoryOf(p);
       if (lockedCat && cat.id && cat.id !== lockedCat.id) {
-        setError(`Chỉ có thể so sánh các sản phẩm cùng danh mục${lockedCat.name ? ` (${lockedCat.name})` : ''}`);
-        return; // không thêm sản phẩm khác danh mục
+        setError(`Chỉ có thể so sánh các sản phẩm cùng loại${lockedCat.name ? ` (${lockedCat.name})` : ''}`);
+        return; // không thêm sản phẩm khác danh mục / khác loại phụ kiện
       }
       if (selectedIds.length >= 4) { setError('Chỉ so sánh tối đa 4 sản phẩm'); return; }
       setSelectedCats((prev) => ({ ...prev, [p._id]: cat }));
@@ -97,7 +99,7 @@ export default function ComparePage() {
         className="mb-2"
         style={{ maxWidth: '24rem' }}
       />
-      {lockedCat?.name && <div className="small text-muted mb-1">Đang so sánh trong danh mục: <b>{lockedCat.name}</b></div>}
+      {lockedCat?.name && <div className="small text-muted mb-1">Đang so sánh: <b>{lockedCat.name}</b></div>}
       {selectedIds.length > 0 && (
         <div className="small mb-3">
           Đã chọn:{' '}

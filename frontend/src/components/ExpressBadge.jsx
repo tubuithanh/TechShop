@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { LightningChargeFill, Truck } from 'react-bootstrap-icons';
 import api from '../services/api';
+import { INNER_CITY_DELIVERY, OTHER_AREA_DELIVERY } from '../utils/storePolicy';
 
 let cache = null; // dùng chung trong phiên: danh sách khung giờ hỏa tốc đang mở (làm mới sau 60 giây)
 const loadActive = () => {
@@ -12,7 +13,8 @@ const loadActive = () => {
 export default function ExpressBadge({ productId }) {
   const [windows, setWindows] = useState([]);
   useEffect(() => { let live = true; loadActive().then((list) => live && setWindows(list.filter((w) => w.productIds.some((id) => String(id) === String(productId))))); return () => { live = false; }; }, [productId]);
-  if (!windows.length) return <div><Truck className="text-primary" /> Giao tiêu chuẩn 1 - 3 ngày toàn quốc</div>;
+  // KAN-60: thời gian giao lấy chung với Chính sách giao hàng (trước đây ghi "1 - 3 ngày toàn quốc")
+  if (!windows.length) return <div><Truck className="text-primary" /> Giao tiêu chuẩn: nội thành {INNER_CITY_DELIVERY}, khu vực khác {OTHER_AREA_DELIVERY}</div>;
   const w = windows[0];
   const until = new Date(w.endAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
   return (

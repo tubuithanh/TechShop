@@ -114,6 +114,21 @@ describe('Toàn vẹn dữ liệu sản phẩm và tồn kho', () => {
     expect(mixed.statusCode).toBe(400);
     expect(mixed.body.message).toBe('Chỉ có thể so sánh các sản phẩm cùng danh mục');
   });
+
+  test('KAN-59: cùng danh mục Phụ kiện nhưng khác loại (balo với chuột) không so sánh; cùng loại vẫn so sánh được', async () => {
+    const acc = await Category.create({ name: 'Phụ kiện', slug: 'phu-kien' });
+    const mk = (title) => Product.create({ title, slug: title.toLowerCase().replace(/\s+/g, '-'), categoryId: acc._id, price: 1, variants: [{ color: 'Đen', price: 500 }] });
+    const [bag, mouse, mouse2] = [await mk('Balo laptop ASUS Đen'), await mk('Chuột gaming ROG Gladius III Đen'), await mk('Chuột M331')];
+    const compare = (ids) => request(app).post('/api/products/compare').send({ ids: ids.map((p) => String(p._id)) });
+    const bad = await compare([bag, mouse]);
+    expect(bad.statusCode).toBe(400);
+    expect(bad.body.message).toMatch(/cùng loại/);
+    expect((await compare([mouse, mouse2])).statusCode).toBe(200);
+    const { accessoryKind } = require('../utils/productKind');
+    expect(['PowerCore 20000', 'Sạc dự phòng Xiaomi 20000mAh'].map(accessoryKind)).toEqual(['Sạc dự phòng', 'Sạc dự phòng']);
+    expect(['Sạc nhanh 65W GaN', 'Cáp sạc nhanh 100W', 'Đế sạc không dây 3-in-1', 'Bàn phím MX Keys', 'Cân điện tử Mi Smart Scale'].map(accessoryKind))
+      .toEqual(['Củ sạc', 'Cáp sạc', 'Đế sạc không dây', 'Bàn phím', 'Cân điện tử']);
+  });
 });
 
 describe('Sửa tồn kho không ghi đè lần trừ kho của đơn hàng', () => {

@@ -20,7 +20,8 @@ import ProductQnA from '../components/ProductQnA';
 import { groupSpecs } from '../utils/specs';
 import { sizedImage } from '../utils/imageUrl';
 import usePageTitle from '../hooks/usePageTitle'; // tiêu đề tab theo trang (KAN-37)
-import { RETURN_DAYS } from '../utils/storePolicy'; // cam kết dùng chung với trang chủ (KAN-51)
+import { RETURN_DAYS, WARRANTY_START_TEXT, shippingPromise } from '../utils/storePolicy'; // cam kết dùng chung với trang chủ, chính sách (KAN-51, KAN-60)
+import { useSettings } from '../store/SettingsContext'; // ngưỡng miễn phí giao hàng, phí giao mặc định
 
 function formatVND(value) {
   return value?.toLocaleString('vi-VN') + 'đ';
@@ -44,6 +45,7 @@ export default function ProductDetailPage() {
   const preferredStore = useSearchParams()[0].get('store') || ''; // cửa hàng khách đang xem (từ trang cửa hàng)
   const { user } = useAuth();
   const { addToCart } = useCart();
+  const { settings } = useSettings(); // KAN-60: phí giao hàng / ngưỡng miễn phí lấy từ cấu hình
   const navigate = useNavigate();
   const compareList = useLocalList(COMPARE_KEY);
   const [buying, setBuying] = useState(false);
@@ -459,7 +461,7 @@ export default function ProductDetailPage() {
             </div>
             <ul className="mb-0">
               <li>Trả góp 0% qua thẻ tín dụng, duyệt nhanh trong 5 phút</li>
-              <li>Miễn phí giao hàng tận nơi hoặc nhận tại {variantInventories.length} cửa hàng</li>
+              <li>{shippingPromise(displayPrice, settings, variantInventories.length)}</li>{/* KAN-60: theo ngưỡng miễn phí trong cấu hình */}
               <li>Nhập mã giảm giá ở bước thanh toán để được giảm thêm</li>
             </ul>
           </div>
@@ -504,7 +506,7 @@ export default function ProductDetailPage() {
           <div className="detail-policies mt-3">
             <div>
               <ShieldCheck className="text-primary" /> {product.warrantyMonths > 0
-                ? `Bảo hành ${product.warrantyProvider === 'manufacturer' ? 'chính hãng (hãng quản lý)' : 'tại cửa hàng'} ${product.warrantyMonths} tháng, tính từ ${product.warrantyStartFrom === 'activation' ? 'ngày kích hoạt' : 'ngày mua'} · có gói mua thêm thời gian bảo hành`
+                ? `Bảo hành ${product.warrantyProvider === 'manufacturer' ? 'chính hãng (hãng quản lý)' : 'tại cửa hàng'} ${product.warrantyMonths} tháng, tính từ ${product.warrantyStartFrom === 'activation' ? 'ngày kích hoạt' : WARRANTY_START_TEXT} · có gói mua thêm thời gian bảo hành`
                 : 'Sản phẩm không kèm bảo hành'}
             </div>
             <div>

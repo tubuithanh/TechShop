@@ -26,3 +26,19 @@ test('ô thống kê lấy số thật từ API, không gán 1000 / 4.6', () => 
   assert.ok(!/value: 4\.6\b/.test(home));
   assert.match(home, /getHomeStats/);
 });
+
+// KAN-60: trang chi tiết sản phẩm cam kết giống chính sách (phí giao theo ngưỡng, thời gian giao, mốc bảo hành)
+test('KAN-60: trang sản phẩm không hứa trái chính sách', async () => {
+  const { shippingPromise, OTHER_AREA_DELIVERY, WARRANTY_START_TEXT } = await import('../src/utils/storePolicy.js');
+  const cfg = { freeShippingThreshold: 5000000, defaultShippingFee: 30000 };
+  assert.equal(shippingPromise(2040000, cfg, 3), 'Miễn phí giao hàng cho đơn từ 5.000.000đ (phí giao tiêu chuẩn 30.000đ), hoặc nhận miễn phí tại 3 cửa hàng');
+  assert.match(shippingPromise(23410000, cfg, 3), /^Miễn phí giao hàng tận nơi \(đơn từ 5\.000\.000đ\)/);
+  assert.match(shippingPromise(500000, { freeShippingThreshold: 0, defaultShippingFee: 30000 }), /^Phí giao hàng tận nơi 30\.000đ/);
+  const detail = read('pages/ProductDetailPage.jsx');
+  assert.ok(!detail.includes('Miễn phí giao hàng tận nơi hoặc nhận tại'), 'không còn hứa miễn phí giao cố định');
+  assert.ok(!/'ngày mua'/.test(detail));
+  assert.equal(WARRANTY_START_TEXT, 'ngày giao hàng thành công');
+  const badge = read('components/ExpressBadge.jsx');
+  assert.ok(!badge.includes('1 - 3 ngày toàn quốc'));
+  assert.equal(OTHER_AREA_DELIVERY, '3–5 ngày làm việc');
+});

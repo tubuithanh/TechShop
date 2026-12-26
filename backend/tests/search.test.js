@@ -39,6 +39,20 @@ describe('Tìm kiếm không dấu trong trang quản trị', () => {
     expect(searchFilter('   ')).toBeNull();
   });
 
+  test('KAN-61: từ khóa chỉ gồm ký tự đặc biệt ("***", "(", "[") không trả về toàn bộ sản phẩm', async () => {
+    for (const q of ['***', '*', '(', '[', ' !@# ']) expect(searchFilter(q)).toEqual({ searchTokens: { $in: [] } });
+    expect(searchFilter(undefined)).toBeNull();
+    const cat = await Category.create({ name: 'Điện thoại', slug: 'dt-kan61' });
+    await Product.create({ title: 'iPhone 15', slug: 'iphone-15-kan61', categoryId: cat._id, price: 1, variants: [{ color: 'Đen', price: 1000 }] });
+    for (const keyword of ['***', '(', '[']) {
+      const r = await request(app).get('/api/products').query({ keyword });
+      expect(r.statusCode).toBe(200);
+      expect(r.body.total).toBe(0);
+    }
+    expect((await request(app).get('/api/products').query({ keyword: 'iphone' })).body.total).toBe(1); // tìm bình thường vẫn ra
+    expect((await request(app).get('/api/products')).body.total).toBe(1); // không nhập từ khóa -> vẫn liệt kê
+  });
+
   test('TC-49: Đơn hàng: tìm theo tên không dấu, SĐT đầu số, mã đơn (cả phần số), tên sản phẩm; kết hợp bộ lọc', async () => {
     await seedOrders();
     const token = await adminToken();

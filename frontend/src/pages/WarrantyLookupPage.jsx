@@ -58,7 +58,7 @@ export default function WarrantyLookupPage() {
 
       <h2 className="fs-5 fw-bold mb-2">Kiểm tra sản phẩm còn bảo hành</h2>
       <p className="small text-muted mb-3">
-        Bảo hành tiêu chuẩn 12 tháng (tùy sản phẩm), tính từ ngày mua hoặc ngày kích hoạt. Bạn có thể xem toàn bộ sổ bảo
+        Bảo hành tiêu chuẩn 12 tháng (tùy sản phẩm), tính từ ngày giao hàng thành công hoặc ngày kích hoạt. Bạn có thể xem toàn bộ sổ bảo
         hành và mua thêm thời gian bảo hành trong mục <Link to="/account/warranties">Bảo hành</Link> của tài khoản.
       </p>
       <WarrantyCoverageCheck />

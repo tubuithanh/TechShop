@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { compareKind } from './productKind';
 
 // Danh sách nhỏ lưu trong trình duyệt (localStorage) + báo cho mọi component đang dùng khi thay đổi:
 //  - "Sản phẩm đã xem gần đây"
@@ -65,8 +66,13 @@ export function addRecentlyViewed(product) {
 // ----- So sánh (tối đa 4) -----
 export const COMPARE_KEY = 'techshop.compare';
 export const COMPARE_MAX = 4;
-// Mã + tên danh mục của sản phẩm (API trả categoryId đã populate {_id, name} hoặc chỉ mã)
-export const categoryOf = (p) => ({ id: String(p?.categoryId?._id || p?.categoryId || p?.categoryKey || ''), name: p?.categoryId?.name || p?.categoryName || '' });
+// Loại để so sánh: danh mục, riêng "Phụ kiện" chia theo loại (KAN-59) - xem utils/productKind.js
+// id: khóa so khớp | catId: mã danh mục (lọc gợi ý) | name: tên hiển thị (tên danh mục hoặc loại phụ kiện)
+export const categoryOf = (p) => {
+  if (!p?.categoryId && p?.categoryKey) return { id: p.categoryKey, catId: p.categoryCatId || p.categoryKey.split('|')[0], name: p.categoryName || '' }; // mục đã lưu
+  const k = compareKind(p);
+  return { id: k.key, catId: k.catId, name: k.label };
+};
 export function toggleCompare(product) {
   const list = read(COMPARE_KEY);
   if (list.some((p) => p._id === product._id)) {
@@ -78,10 +84,10 @@ export function toggleCompare(product) {
   const first = list.find((p) => p.categoryKey);
   const cat = categoryOf(product);
   if (first && cat.id && first.categoryKey !== cat.id) return { added: false, mismatch: true, categoryName: first.categoryName };
-  write(COMPARE_KEY, [...list, { ...summarize(product), categoryKey: cat.id, categoryName: cat.name }]);
+  write(COMPARE_KEY, [...list, { ...summarize(product), categoryKey: cat.id, categoryCatId: cat.catId, categoryName: cat.name }]);
   return { added: true };
 }
-export const compareMismatchMessage = (r) => `Chỉ có thể so sánh các sản phẩm cùng danh mục${r.categoryName ? ` (${r.categoryName})` : ''}. Hãy bỏ các sản phẩm đang chọn ở thanh so sánh trước.`;
+export const compareMismatchMessage = (r) => `Chỉ có thể so sánh các sản phẩm cùng loại${r.categoryName ? ` (${r.categoryName})` : ''}. Hãy bỏ các sản phẩm đang chọn ở thanh so sánh trước.`;
 export const removeCompare = (id) => write(COMPARE_KEY, read(COMPARE_KEY).filter((p) => p._id !== id));
 export const clearCompare = () => write(COMPARE_KEY, []);
 export const getCompare = () => read(COMPARE_KEY);

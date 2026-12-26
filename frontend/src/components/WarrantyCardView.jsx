@@ -53,11 +53,11 @@ export default function WarrantyCardView({ card, actions, showCustomer = false }
               <ProgressBar now={usedPct} variant={card.daysLeft < 30 ? 'danger' : card.daysLeft < 90 ? 'warning' : 'success'} style={{ height: 5 }} className="my-1" />
               <div className="small text-muted">
                 {card.baseMonths} tháng{card.extendedMonths > 0 && <> + <span className="text-success fw-medium">{card.extendedMonths} tháng mua thêm</span></>}
-                {' · '}tính từ {card.activatedAt ? `ngày kích hoạt ${fmtDay(card.activatedAt)}` : `ngày mua ${fmtDay(card.purchaseDate)}`}
+                {' · '}tính từ {card.activatedAt ? `ngày kích hoạt ${fmtDay(card.activatedAt)}` : `ngày nhận hàng ${fmtDay(card.purchaseDate)}`}
               </div>
               {card.state === 'pending_activation' && (
                 <div className="small text-info mt-1">
-                  Sản phẩm bảo hành từ ngày kích hoạt - kích hoạt trước {fmtDay(card.activationDeadline)} (nếu không, bảo hành tính từ ngày mua).
+                  Sản phẩm bảo hành từ ngày kích hoạt - kích hoạt trước {fmtDay(card.activationDeadline)} (nếu không, bảo hành tính từ ngày nhận hàng).
                 </div>
               )}
             </div>

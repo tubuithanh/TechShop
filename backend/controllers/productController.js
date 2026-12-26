@@ -13,6 +13,7 @@ const Post = require('../models/Post');
 const { withTransaction, BusinessError } = require('../utils/transaction');
 const asyncHandler = require('../utils/asyncHandler');
 const { searchFilter } = require('../utils/search');
+const { compareKind } = require('../utils/productKind'); // KAN-59: loại phụ kiện khi so sánh
 const { NUMERIC_KEYS } = require('../utils/specNumbers');
 
 // @route GET /api/products/filter-ranges?categoryId=&brandId=&keyword=
@@ -249,6 +250,9 @@ const compareProducts = asyncHandler(async (req, res) => {
   // KAN-58: chỉ so sánh sản phẩm cùng danh mục (VD máy tính bảng với balo cho bảng thông số vô nghĩa)
   const categories = new Set(products.map((p) => String(p.categoryId?._id || p.categoryId || '')));
   if (categories.size > 1) return res.status(400).json({ message: 'Chỉ có thể so sánh các sản phẩm cùng danh mục' });
+  // KAN-59: cùng danh mục "Phụ kiện" nhưng khác loại (balo với chuột) cũng không so sánh
+  const kinds = new Set(products.map((p) => compareKind(p).key));
+  if (kinds.size > 1) return res.status(400).json({ message: 'Chỉ có thể so sánh các sản phẩm cùng loại (VD: chuột với chuột, sạc dự phòng với sạc dự phòng)' });
   res.json({ data: products });
 });
 
