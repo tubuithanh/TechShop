@@ -14,3 +14,7 @@ frontend/dist/
 
 # Tài liệu báo cáo (Word, sơ đồ draw.io) - nộp riêng, không đưa lên git
 docs/
+
+# Ảnh tải lên lúc chạy / chạy kiểm thử - không đưa lên git.
+# Lưu ý: các ảnh sản phẩm đã commit từ trước vẫn được git theo dõi (bản Render đang dùng) cho đến khi chuyển sang Cloudinary.
+backend/uploads/*
